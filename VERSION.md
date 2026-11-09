@@ -12,8 +12,8 @@ Copy-Item $env:TEMP\.env.backup .env -Force
 node server.js
 
 # UPDATE
-git add <файлы задачи поимённо>
-git commit -m "vX.Y.Z - что сделано"
+git add .
+git commit -m "v0.0.214 - screenshot added"
 git push
 
 # DEV LOG
@@ -28,3 +28,4 @@ v0.0.210 - Wait for version PR checks before enabling auto-merge (PR #5)
 v0.0.211 - Automate validated session updates from GitHub (PR #1)
 v0.0.212 - Unify desktop automation in the OpenKarandash project (PR #8)
 v0.0.213 - Fix persistent OpenCode binary selection (PR #10)
+v0.0.214 - screenshot added
