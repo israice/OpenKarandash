@@ -22,6 +22,8 @@
 const any = require('./any.js');
 const cooldown = require('./cooldown.js');
 const outsideBrowser = require('./outside-browser.js');
+const registry = require('./run-registry.js');
+const { processAlive } = require('./spawn.js');
 
 const DEFAULT_AGENT = 'pi';
 
@@ -120,6 +122,26 @@ function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, ru
         runs,
     });
 
+    // Подхват ходов, переживших сервер: CLI живёт вне процесса сервера, и
+    // сервер упал — ход продолжается. Новый сервер находит его по реестру живых
+    // ходов и читает вывод с того же места, продолжая вести ход в базе
+    // (DOCS/decisions/141).
+    function reattachLiveRuns() {
+        const entries = registry.list();
+        registry.sweep(entries); // файлы запусков, чьи записи не сохранились
+        for (const entry of entries) {
+            if (!processAlive(entry.pid)) {
+                registry.remove(entry.sessionId); // процесс умер — подхватывать нечего
+                continue;
+            }
+            // подхват не ждём: ход идёт своим чередом, а следующие подхватываются
+            // сразу, а не по его окончании
+            byName(entry.agent).attach(entry).catch((error) => {
+                console.error(`[cli] the turn ${entry.sessionId} could not be resumed: ${error.message}`);
+            });
+        }
+    }
+
     return {
         agents,
         cooldowns,
@@ -129,6 +151,8 @@ function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, ru
         // ответ человека в личке / новая работа оттуда же
         askOutsideBrowser: outside.ask,
         startOutsideBrowser: outside.startNew,
+        // ходы, пережившие сервер: подхват при его старте
+        reattachLiveRuns,
     };
 }
 

@@ -25,8 +25,8 @@
 // пишет в базу и кто отправляет письма.
 function create(deps) {
     const {
-        startExchange, setMessageMode, setCliSession, finishExchange, originOfTarget,
-        countToolSteps, listToolSteps, getSessionTitle,
+        startExchange, setMessageMode, setCliSession, getCliSession, finishExchange, originOfTarget,
+        countToolSteps, listToolSteps, getSessionTitle, getLastUserTurn, getLastAssistant,
         recordThinking, recordNotice, setMessageText, appendRaw, clip, setMessageInputSent,
         turnJudgment, notifyTurnFinished, runs, map, live, ensureDesktop, finalizeDesktop,
     } = deps;
@@ -34,13 +34,16 @@ function create(deps) {
     // сколько отложенный перезапуск сервера ждёт письмо о конце хода (см. finally)
     const MAIL_WAIT_MS = 30000;
 
-    return async function runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, profile }, send, drive) {
+    return async function runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, profile, resume }, send, drive) {
         // startedAt — момент начала именно этого хода: по нему панель Sessions
         // тикает «живую» длительность активной сессии (см. runs.activeStartedAt
         // и /api/fragment/session-list), пока finishExchange не зафиксирует
         // итоговый duration_ms в базе
         const run = { sessionId: sessionId || null, child: null, target, startedAt: Date.now() };
         let mail = null; // письмо о конце хода: перезапуск сервера его дожидается
+        // вопрос хода: у подхваченного хода он уже записан в базе, и в базу же
+        // берётся исходный (см. ветку resume ниже)
+        let request = prompt;
 
         // usage/cost/duration копим по ходу стрима и пишем разом в finishExchange:
         // событие с итогами приходит раньше, чем процесс CLI завершится
@@ -214,8 +217,31 @@ function create(deps) {
             // её должен уметь он же — target проставляется только при заведении строки
             // (upsertSession: ON CONFLICT обновляет одну updated_at). Кто выполнил
             // конкретный ход, видно в result_meta этого сообщения
-            ctx.userPosition = startExchange(ctx.session, prompt, target.id, meta.model, meta.effort);
-            setMessageMode.run(mode || null, ctx.session, ctx.userPosition);
+            if (resume) {
+                // Ход пережил сервер: CLI продолжает работать, а новый сервер
+                // читает его вывод с того же места (DOCS/decisions/141). Вопрос в
+                // базе уже есть — второй раз его не пишем, а ответ дописывается
+                // в ту же строку хода.
+                const last = getLastUserTurn.get(ctx.session);
+                if (!last) throw new Error('The interrupted turn has no question to resume');
+                request = last.text;
+                ctx.userPosition = last.position;
+                meta.model = last.model || meta.model;
+                meta.effort = last.effort || meta.effort;
+                meta.mode = last.mode || meta.mode;
+                // ответ хода мог прийти до падения сервера, а учёт — нет: тогда
+                // итог дописывается в ту же строку ответа
+                const answered = getLastAssistant.get(ctx.session, ctx.userPosition);
+                if (answered) {
+                    ctx.answer = answered.text;
+                    ctx.assistantPosition = answered.position;
+                }
+                // своя сессия CLI нужна для продолжения хода: она лежит в базе
+                ctx.cliSessionId = getCliSession.get(ctx.session, target.id)?.id || null;
+            } else {
+                ctx.userPosition = startExchange(ctx.session, prompt, target.id, meta.model, meta.effort);
+                setMessageMode.run(mode || null, ctx.session, ctx.userPosition);
+            }
             runs.open(ctx.session);
             ctx.emit({ type: 'session', id: ctx.session });
             // без этого push сессия появлялась в списке только у вкладки, которая её
@@ -235,7 +261,9 @@ function create(deps) {
             }
             await drive(ctx);
             if (finalizeDesktop && target.desktop && !ctx.errorText) {
-                await finalizeDesktop(ctx.session, `OpenCode: ${prompt.slice(0, 120)}`).catch((error) => {
+                // request, а не prompt: у подхваченного хода вопроса в аргументах
+                // нет, он взят из базы
+                await finalizeDesktop(ctx.session, `OpenCode: ${request.slice(0, 120)}`).catch((error) => {
                     ctx.notice('desktop.git', `Git finalization failed: ${error.message}`);
                 });
             }
@@ -256,7 +284,7 @@ function create(deps) {
                     // Метаданные завершённого хода необязательны: ошибка анализа не
                     // должна менять результат самого хода.
                     const judgment = await turnJudgment.judgeTurn({
-                        request: prompt,
+                        request,
                         answer: ctx.answer,
                         errorText: ctx.errorText,
                         stopReason: meta.stopReason,
@@ -282,7 +310,7 @@ function create(deps) {
                     // суждение отвечает на вопрос «лишнее?», а порог — политика,
                     // и политика должна быть видна в коде, который её применяет
                     const trace = await turnJudgment.judgeSteps({
-                        request: prompt,
+                        request,
                         steps: listToolSteps.all(ctx.session, ctx.userPosition).map((row) => row.text),
                     }).catch(() => null);
                     if (trace) {
@@ -305,7 +333,7 @@ function create(deps) {
                                 : 'Ход делал лишнее сверх запроса — посмотрите шаги (только помечено, не остановлено)');
                         }
                     }
-                    await require('./skill-nudge.js').maybeNudge({ ctx, meta, prompt, judgment, agent: target.id, profile }); // «проверенное закрепляют» (072 п.4)
+                    await require('./skill-nudge.js').maybeNudge({ ctx, meta, prompt: request, judgment, agent: target.id, profile }); // «проверенное закрепляют» (072 п.4)
                     const notify = turnJudgment.shouldNotify(judgment, { errorText: ctx.errorText });
                     if (judgment) meta.resultMeta = { ...(meta.resultMeta || {}), judgment: { ...judgment, notified: notify } };
                     // что было подложено в запрос и с какими оценками. Это то, по

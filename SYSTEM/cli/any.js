@@ -38,7 +38,9 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { run } = require('./spawn.js');
-const { piModels, opencodeModels, boxedModels, lineHandler } = require('./any-parse.js');
+const registry = require('./run-registry.js');
+const { piModels, opencodeModels, boxedModels } = require('./any-parse.js');
+const { create: createRun } = require('./any-run.js');
 const cliFamily = require('./any-family.js');
 const { driveToEnd, CONTINUE_PROMPT } = require('./turn-continuation.js');
 
@@ -54,8 +56,8 @@ const MODELS_TIMEOUT_MS = 30000;
 // hermes отличается способом хода (не подкоманда, а флаг `-z/--oneshot`) и
 // учётом (не в stdout, а отдельным файлом отчёта) — по той же причине он
 // тоже живёт в any-hermes.js
-const { buildArgs: openclawBuildArgs, models: openclawModels, ask: askOpenClaw } = require('./any-openclaw.js');
-const { buildArgs: hermesBuildArgs, models: hermesModels, ask: askHermes } = require('./any-hermes.js');
+const { buildArgs: openclawBuildArgs, models: openclawModels } = require('./any-openclaw.js');
+const { buildArgs: hermesBuildArgs, models: hermesModels } = require('./any-hermes.js');
 
 // Заглушка уборки для семейств, у которых промпт лежит прямо в аргументах:
 // файла не было — чистить нечего
@@ -168,6 +170,10 @@ function create(deps, name) {
     const { runTurn, resumeAndHandoff, db, desktopSessions } = deps;
     const slug = slugOf(name);
     const desktopOpenCode = slug === 'opencode' && desktopSessions?.isEnabled();
+
+    // жизнь процесса CLI во время хода: запуск с записью в реестр живых ходов,
+    // разбор вывода по семействам и подхват хода, пережившего сервер
+    const turn = createRun({ name, db, runTurn });
 
     let activeTarget = null;
 
@@ -342,49 +348,31 @@ async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homew
     // сразу: иначе в %TEMP% копились бы каталоги с промптами
     let cleanupRun = cleanup;
 
+        // id сессии может завести сама обвязка хода: он нужен для уборки записи
+        // реестра в конце хода
+        let session = sessionId;
+
         // подсказки, приём и отчёт разведки едут в runTurn не ради текста
         // запроса (он уже собран в handoff выше), а ради своих оценок: они
         // ложатся в result_meta хода
         try {
             return await runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, profile }, send, async (ctx) => {
+                session = ctx.session;
                 // весь текст, который уходит в CLI, а не только вопрос человека
                 ctx.noteInput(text);
-                if (family === 'openclaw') {
-                    await askOpenClaw({ ctx, cli, target, args, timeoutMs: ASK_TIMEOUT_MS });
+                // живой запуск CLI пишется в реестр живых ходов: ход переживает
+                // перезапуск сервера, а новый сервер подхватит его по записи
+                const tracked = turn.trackedCli({ ctx, family, target, runner: cli, usage });
+                if (family === 'openclaw' || family === 'hermes' || family === 'plain') {
+                    await turn.driveFamily({ ctx, family, cli: tracked, target, args, usage, timeoutMs: ASK_TIMEOUT_MS });
                     return;
                 }
-                if (family === 'hermes') {
-                    await askHermes({ ctx, cli, target, args, usage, timeoutMs: ASK_TIMEOUT_MS });
-                    return;
-                }
-                if (family === 'plain') {
-                    // потока событий нет — ответом считаем весь вывод процесса
-                    const stdout = await cli(target, args, {
-                        timeoutMs: ASK_TIMEOUT_MS,
-                        onSpawn: (child) => { ctx.run.child = child; },
-                    }).catch((err) => { ctx.fail(err.message); return ''; });
-                    if (!stdout.trim()) return;
-                    ctx.answer = stdout.trim();
-                    ctx.emit({ type: 'text', text: ctx.answer });
-                    return;
-                }
-                // Один запуск CLI. Разбор потока создаётся на каждый запуск заново: у
-                // продолжения своя сессия и свои вызовы инструментов, и Position-
-                // карта прошлого запуска им не нужна
-                const runOnce = (current) => {
-                    const onLine = lineHandler(family, db);
-                    return cli(target, current, {
-                        timeoutMs: ASK_TIMEOUT_MS,
-                        onLine: (line) => onLine(ctx, line),
-                        onSpawn: (child) => { ctx.run.child = child; },
-                    });
-                };
                 // Пока CLI сам не довёл ход до ответа, пульт продолжает его тем же
                 // CLI и тем же выбором модели (DOCS/decisions/101)
                 await driveToEnd({
                     ctx,
                     args,
-                    runOnce,
+                    runOnce: (current) => turn.driveFamily({ ctx, family, cli: tracked, target, args: current, usage: null, timeoutMs: ASK_TIMEOUT_MS }),
                     // Аргументы следующего запуска — обещание, а не готовый
                     // список: buildArgs объявлен async. Без ожидания у обещания
                     // нет поля args, и продолжение хода падало с «args is not
@@ -400,8 +388,14 @@ async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homew
             });
         } finally {
             cleanupRun();
+            registry.remove(session);
         }
     }
+
+    // Подхват хода, пережившего сервер: CLI продолжает работать, а новый сервер
+    // читает его вывод с того же места и продолжает вести ход в базе.
+    // Само чтение живёт в any-run.js — там же, где и живой ход.
+    const attach = (entry) => turn.attach(entry, ASK_TIMEOUT_MS);
 
     return {
         name,
@@ -414,6 +408,8 @@ async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homew
         activate: (target) => { activeTarget = target; },
         connected: () => Boolean(activeTarget),
         ask,
+        // подхват хода, пережившего сервер (DOCS/decisions/141)
+        attach,
     };
 }
 

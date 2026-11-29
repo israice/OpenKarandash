@@ -2,14 +2,23 @@
 // физически создаётся. Коннекторы (SYSTEM/cli/pi.js) сюда ходят и больше ни
 // к чему не прикасаются: их контракт — (Promise, onLine, onSpawn с .kill()).
 //
+// Локальный запуск живёт вне сервера: процесс отпускается (detached), а его
+// вывод пишется в файлы под DATA/runs/ и читается оттуда. Труба умирает вместе
+// с сервером, а файл переживает перезапуск — ход CLI не умирает вместе с
+// проектом, и новый сервер подхватывает его по реестру живых ходов
+// (SYSTEM/cli/run-registry.js, DOCS/decisions/141).
+//
 // exec-bridge: удалённый spawn, когда сам server.js в контейнере. Пока сервер
 // работает на голом хосте, ничего не меняется — spawn() остаётся локальным.
 // EXEC_MODE=remote включает пилот из DOCS/decisions/037: тот же вызов уходит
 // HTTP-запросом к exec-bridge (exec-bridge/server.py, живёт на хосте) с тем же
 // внешним контрактом, и коннектор не знает, локальный это spawn или поход через
 // мост.
+const fs = require('fs');
 const http = require('http');
 const { spawn } = require('child_process');
+const registry = require('./run-registry.js');
+const { create: createReader } = require('./output-reader.js');
 
 // Кнопка Stop гасила только тот процесс, который мы породили сами, и этого мало:
 // на Windows потомки убитого процесса сигнала не получают и живут дальше. Поэтому
@@ -22,6 +31,28 @@ function killTree(child) {
             .on('error', () => {}); // процесс мог завершиться сам, пока мы собирались
     }
     child.kill();
+}
+
+// то же самое, но по одному pid: после перезапуска сервера у него нет ручки на
+// процесс, а pid остался (он в реестре живых ходов)
+function killByPid(pid) {
+    if (!pid) return;
+    if (process.platform === 'win32') {
+        spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true })
+            .on('error', () => {});
+    }
+    try { process.kill(pid, 'SIGKILL'); } catch { /* процесса уже нет */ }
+}
+
+// жив ли процесс: проверка по pid нужна подхвату хода после перезапуска сервера
+function processAlive(pid) {
+    if (!pid) return false;
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 const EXEC_MODE = process.env.EXEC_MODE || null;
@@ -46,6 +77,11 @@ const EXEC_BRIDGE_URL = (process.env.EXEC_BRIDGE_URL || 'http://host.docker.inte
 const STALL_MS = Number(process.env.STALL_TIMEOUT_MS) || 10 * 60 * 1000;
 const STALL_TEXT = (ms) => `No output from the CLI for ${Math.round(ms / 1000)}s — the turn is stuck. Most often the model provider's rate limit or daily quota is exhausted (openrouter: "Rate limit exceeded"), and the CLI keeps the request hanging instead of failing it.`;
 const EXEC_BRIDGE_TOKEN = process.env.EXEC_BRIDGE_TOKEN || '';
+
+// как часто смотрим файл вывода: чаще не надо (события CLI идут редко), а реже —
+// лента отстаёт от хода
+const POLL_MS = 50;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function execBridgeHeaders() {
     return EXEC_BRIDGE_TOKEN ? { Authorization: `Bearer ${EXEC_BRIDGE_TOKEN}` } : {};
@@ -151,9 +187,146 @@ function execViaBridge(cmd, args, { timeoutMs, stallMs, onLine, onSpawn } = {}) 
     });
 }
 
-// run(cmd, args, { timeoutMs, stallMs, onLine, onSpawn }) — обе ветви (локальная и
-// мост) отдают одно и то же: stdout строкой, если onLine не задан, и по одной
-// строке в onLine, если задан. Таймаут, сторож молчания и Stop — тоже одни и те же
+// Локальный запуск: процесс отпущен (detached) и пишет в файлы, сервер читает
+// их оттуда. Он переживает смерть сервера — ход CLI не должен умирать вместе с
+// проектом, который его запустил (DOCS/decisions/141).
+function runLocal(cmd, args, { timeoutMs, stallMs, onLine, onSpawn } = {}) {
+    return new Promise((resolve, reject) => {
+        const files = registry.newOutput();
+        const outFd = fs.openSync(files.out, 'w');
+        const errFd = fs.openSync(files.err, 'w');
+        const child = spawn(cmd, args, {
+            windowsHide: true,
+            // своя группа процессов: смерть сервера CLI не задевает
+            detached: true,
+            stdio: ['ignore', outFd, errFd],
+        });
+        fs.closeSync(outFd);
+        fs.closeSync(errFd);
+        child.unref();
+
+        const reader = createReader({ outFile: files.out, errFile: files.err, onLine, collect: !onLine });
+        // файлы вывода: пока ход идёт, они его; коннектор забирает их себе
+        // (запись в реестре) и убирает, когда ход закончился
+        child.__run = { outFile: files.out, errFile: files.err };
+        child.__keepFiles = false;
+        onSpawn?.(child);
+
+        const stallAfter = Number(stallMs) > 0 ? Number(stallMs) : STALL_MS;
+        let finished = false;
+        let stallTimer = setTimeout(onStall, stallAfter);
+        const timer = setTimeout(onTimeout, timeoutMs);
+
+        const done = (err, value) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            clearTimeout(stallTimer);
+            reader.close();
+            if (!child.__keepFiles) {
+                registry.removeFiles({ outFile: files.out, errFile: files.err });
+            }
+            err ? reject(err) : resolve(value);
+        };
+
+        // сторож молчания: ни байта от процесса за stallMs — считаем ход
+        // зависшим и гасим дерево. Тишина CLI сама по себе нормальна (модель
+        // думает, инструмент работает), поэтому порог большой, и любая прожитка
+        // его сдвигает.
+        const fed = () => {
+            if (finished) return;
+            clearTimeout(stallTimer);
+            stallTimer = setTimeout(onStall, stallAfter);
+        };
+        function onStall() {
+            if (finished) return;
+            killTree(child);
+            done(new Error(STALL_TEXT(stallAfter)));
+        }
+        function onTimeout() {
+            if (finished) return;
+            killTree(child);
+            done(new Error(`Timed out (${Math.round(timeoutMs / 1000)}s)`));
+        }
+
+        child.on('error', (err) => {
+            done(new Error(err.code === 'ENOENT' ? `${cmd} not found` : err.message));
+        });
+
+        (async () => {
+            while (!finished) {
+                if (reader.poll()) { fed(); continue; }
+                if (child.exitCode !== null || child.signalCode !== null) {
+                    reader.poll(); // последние байты, написанные перед уходом процесса
+                    reader.flush(); // последняя строка без перевода строки — тоже часть вывода
+                    break;
+                }
+                await sleep(POLL_MS);
+            }
+            if (finished) return;
+            const code = child.exitCode;
+            if (code === 0) done(null, reader.stdout());
+            else done(new Error(child.__stoppedByUser ? 'Stopped by the user' : (reader.stderr().trim() || `CLI exited with code ${code}`)));
+        })().catch((error) => done(error));
+    });
+}
+
+// Чтение вывода процесса, который пережил сервер: новый сервер узнаёт о нём по
+// реестру живых ходов и читает файл с того места, где остановился прежний.
+// Пока процесс жив, followFile ждёт; когда он умер — дочитывает остаток и
+// возвращает состояние чтения.
+function followFile({ outFile, errFile, offset = 0, pid, onLine, stallMs, timeoutMs }) {
+    return new Promise((resolve, reject) => {
+        // ответом считается весь вывод процесса, когда построчного разбора нет
+        // (семейство plain): без collect он был бы пустым
+        const reader = createReader({ outFile, errFile, startAt: offset, onLine, collect: !onLine });
+        const stallAfter = Number(stallMs) > 0 ? Number(stallMs) : STALL_MS;
+        let finished = false;
+        let stallTimer = setTimeout(onStall, stallAfter);
+        const timer = setTimeout(onTimeout, timeoutMs);
+
+        const done = (err) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            clearTimeout(stallTimer);
+            reader.close();
+            err ? reject(err) : resolve({ lineEnd: reader.lineEnd(), stdout: reader.stdout(), stderr: reader.stderr() });
+        };
+        const fed = () => {
+            if (finished) return;
+            clearTimeout(stallTimer);
+            stallTimer = setTimeout(onStall, stallAfter);
+        };
+        function onStall() {
+            if (finished) return;
+            killByPid(pid);
+            done(new Error(STALL_TEXT(stallAfter)));
+        }
+        function onTimeout() {
+            if (finished) return;
+            killByPid(pid);
+            done(new Error(`Timed out (${Math.round((timeoutMs || 0) / 1000)}s)`));
+        }
+
+        (async () => {
+            while (!finished) {
+                if (reader.poll()) { fed(); continue; }
+                if (!processAlive(pid)) {
+                    reader.poll(); // последние байты, написанные перед уходом процесса
+                    reader.flush(); // последняя строка без перевода строки — тоже часть вывода
+                    break;
+                }
+                await sleep(POLL_MS);
+            }
+            done(null);
+        })().catch((error) => done(error));
+    });
+}
+
+// run(cmd, args, { timeoutMs, stallMs, onLine, onSpawn }) — все ветви (локальная,
+// мост, desktop) отдают одно и то же: stdout строкой, если onLine не задан, и по
+// одной строке в onLine, если задан. Таймаут, сторож молчания и Stop — тоже одни и те же
 function run(cmd, args, { timeoutMs, stallMs, onLine, onSpawn, desktopSessionId } = {}) {
     if (desktopSessionId) {
         const desktop = require('../core/desktop-manager.js');
@@ -163,85 +336,7 @@ function run(cmd, args, { timeoutMs, stallMs, onLine, onSpawn, desktopSessionId 
     }
     if (EXEC_MODE === 'remote') return execViaBridge(cmd, args, { timeoutMs, stallMs, onLine, onSpawn });
 
-    return new Promise((resolve, reject) => {
-        const child = spawn(cmd, args, { windowsHide: true });
-        onSpawn?.(child);
-
-        let stdout = '';
-        let stderr = '';
-        let finished = false;
-        // сторож молчания: ни байта от процесса за stallMs — считаем ход
-        // зависшим и гасим дерево. ТишинаCLI сама по себе нормальна (модель
-        // думает, инструмент работает), поэтому порог большой, и любая прожитка
-        // его сдвигает. Обнуляется целиком: иначе зависший после долгой работы
-        // ход ждал бы ещё полный срок с нуля
-        const stallAfter = Number(stallMs) > 0 ? Number(stallMs) : STALL_MS;
-        let stallTimer = setTimeout(onStall, stallAfter);
-
-        const timer = setTimeout(() => {
-            finished = true;
-            clearTimeout(stallTimer);
-            killTree(child);
-            reject(new Error(`Timed out (${Math.round(timeoutMs / 1000)}s)`));
-        }, timeoutMs);
-
-        const done = (err, value) => {
-            if (finished) return;
-            finished = true;
-            clearTimeout(timer);
-            clearTimeout(stallTimer);
-            err ? reject(err) : resolve(value);
-        };
-
-        // ход повис: тот же путь, что и таймаут, — дерево гасится и приходит
-        // отказ с внятным текстом. Дальше его подхватит общая обвязка хода:
-        // ошибка уйдёт в ленту, а пара агент+модель — в кулдаун до конца суток
-        function onStall() {
-            if (finished) return;
-            finished = true;
-            clearTimeout(timer);
-            killTree(child);
-            reject(new Error(STALL_TEXT(stallAfter)));
-        }
-
-        const fed = () => {
-            if (finished) return;
-            clearTimeout(stallTimer);
-            stallTimer = setTimeout(onStall, stallAfter);
-        };
-
-        child.on('error', (err) => {
-            done(new Error(err.code === 'ENOENT' ? `${cmd} not found` : err.message));
-        });
-
-        let tail = '';
-        child.stdout.on('data', (chunk) => {
-            fed();
-            if (!onLine) {
-                stdout += chunk;
-                return;
-            }
-            tail += chunk;
-            const lines = tail.split('\n');
-            tail = lines.pop();
-            for (const line of lines) {
-                if (line.trim()) onLine(line);
-            }
-        });
-        // stderr — тоже признак жизни процесса: часть CLI пишет туда прогресс
-        child.stderr.on('data', (chunk) => { fed(); stderr += String(chunk); });
-
-        child.on('close', (code) => {
-            // CLI шлёт ошибку хода событием type:'error' внутри NDJSON, а не
-            // ненулевым кодом выхода (проверено вживую) — код нужен только для
-            // случаев, когда сам процесс не смог стартовать/упал вне протокола
-            if (code === 0) done(null, stdout);
-            else done(new Error(child.__stoppedByUser ? 'Stopped by the user' : (stderr.trim() || `CLI exited with code ${code}`)));
-        });
-
-        child.stdin.on('error', () => {});
-        child.stdin.end(); // CLI не читает stdin — промпт уже в аргументах
-    });
+    return runLocal(cmd, args, { timeoutMs, stallMs, onLine, onSpawn });
 }
 
-module.exports = { run, killTree };
+module.exports = { run, killTree, killByPid, processAlive, followFile };
