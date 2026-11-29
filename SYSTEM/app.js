@@ -4,7 +4,7 @@
 // остальные файлы (tabs.js, Flow, Kanban, Karandash, Settings, страницы кнопки
 // «+») берут общее ядро. Подключён как <script type="module">: модульные
 // скрипты без async выполняются в порядке документа вместе с defer, поэтому
-// цепочка book-tab.js / telegram.js → app.js → PROJECTS/Sessions/sessions.js →
+// цепочка telegram.js → app.js → PROJECTS/Sessions/sessions.js →
 // остальные сохраняется.
 //
 // Провайдеры (состояние подключения, лимиты, шапка сессии) — SYSTEM/providers.js,
@@ -284,7 +284,6 @@ function init() {
     const VIEWS = {
         flow: document.getElementById('flowView'),
         kanban: document.getElementById('kanbanView'),
-        book: document.getElementById('bookView'),
         chat: document.getElementById('chatView'),
         telegram: document.getElementById('telegramView'),
     };

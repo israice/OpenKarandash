@@ -15,7 +15,7 @@
     gap: 4px;
     width: 210px;
     flex-shrink: 0;
-    padding: calc(var(--topbar-height) + 4px) 12px 16px;
+    padding: 16px 12px;
     border-right: 1px solid #2e3138;
     background: #16181c;
     overflow-y: auto;
@@ -161,11 +161,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    /* отступ под фиксированную .topbar — иначе канвас Flow/Book начинается
-       под ней и верхняя часть остаётся недоступной для кликов */
-    padding-top: var(--topbar-height);
+    /* слева отступ под рейку задаёт .view (base.css): .topbar теперь стоит
+       сбоку, а не сверху, и верхний отступ больше не нужен */
     box-sizing: border-box;
-    /* содержимое вида короче окна — молния, длиннее (текст карточки в Book) —
+    /* содержимое вида короче окна — молния, длиннее —
        прокручивается здесь, а не страницей: страница от высоты содержимого
        расти не должна, иначе её низ уезжает за нижний край окна, а шапка
        со значком версии — из вида. min-height: 0 обязателен, без него
@@ -194,27 +193,67 @@ h1 {
     font-weight: 600;
 }
 
-/* верхняя панель: контейнер на всю ширину страницы, кнопки прижаты вправо внутри него.
-   Занимает реальную высоту (--topbar-height) — тело каждого вида отступает от неё
-   через padding-top/height: calc(100vh - var(--topbar-height)), а не подложено под неё. */
+/* левая рейка: контейнер на всю высоту страницы, группы кнопок идут сверху вниз.
+   Занимает реальную ширину (--rail-width) — каждый вид отступает от неё через
+   padding-left в base.css, а не подложен под неё. */
 .topbar {
     position: fixed;
     top: 0;
+    bottom: 0;
     left: 0;
-    right: 0;
-    height: var(--topbar-height);
+    width: var(--rail-width);
     box-sizing: border-box;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 12px;
-    padding: 0 16px;
+    padding: 8px 4px;
+    /* overflow остаётся visible: меню «+» и настроек раскрываются вправо
+       за пределы узкой рейки и были бы обрезаны при overflow: auto */
     background: #16181c;
-    border-bottom: 1px solid #2e3138;
+    border-right: 1px solid #2e3138;
     /* fixed-контейнер создаёт свой контекст наложения — поднимаем его целиком
        выше любого тела страницы: .modal / .modal--top и .shot-lightbox (тоже 1300),
        иначе karandashButton перекрывается лайтбоксом скриншотов */
     z-index: 9000;
+}
+
+/* группы в рейке — колонки: иконки стоят друг под другом. Ширина одна для всех
+   кнопок — 40px, как у кнопки настроек; рамки групп убираем, иначе пилюля
+   получается шире кнопки и ряд выглядит неровным. Правило ограничено .topbar,
+   чтобы не тронуть такие же toolbar на самих страницах. */
+.topbar .toolbar,
+.topbar .flow-canvas__zoom,
+.topbar .settings {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+/* все кнопки рейки — такие же квадраты 40×40 с рамкой и фоном, как кнопка
+   настроек (PROJECTS/Settings/settings.css): без рамки край выглядит неровным */
+.topbar .icon-button {
+    width: 40px;
+    height: 40px;
+    border: 1px solid #2e3138;
+    border-radius: 8px;
+    background: #1c1e23;
+}
+
+.topbar .icon-button svg {
+    width: 20px;
+    height: 20px;
+}
+
+.topbar .flow-canvas__zoom-select {
+    max-width: 100%;
+    width: 100%;
 }
 
 /* слот под панель страницы кнопки «+» (SYSTEM/new-button.js): узел заводит

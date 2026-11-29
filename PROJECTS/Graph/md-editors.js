@@ -1,6 +1,5 @@
 // EasyMDE для файловых панелей. Свою панель чата подключает этот файл сам;
-// чужие вкладки зовут MdEditors.attach(textarea) из своей папки — так вкладка
-// Book (PROJECTS/Book/book-tab.js) держит всё своё у себя.
+// чужие вкладки зовут MdEditors.attach(textarea) из своей папки.
 (function () {
     const nativeValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
     const nativeReadOnly = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'readOnly');

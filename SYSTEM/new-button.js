@@ -1,10 +1,8 @@
-// Кнопки «+» (id newButton в левой группе тулбара и newPageButton в группе
-// «Действия»): по клику создают ещё одну кнопку по образцу newButton
-// и настоящую папку в PROJECTS/ (см. /api/pages/create) — с README.md, чтобы
-// раздел попал в общий список карточек (PROJECTS/Book/book-tab.js) наравне
-// со встроенными, и с page.js + page.css — самим содержимым страницы. Список
+// Кнопки созданных страниц тулбара: клон «+» группы системных проектов, каждая ведёт
+// в настоящую папку в PROJECTS/ с README.md, page.js и page.css. Список
 // созданных страниц хранится на сервере (см. /api/pages), иначе они пропадали бы
-// при каждой перезагрузке страницы.
+// при каждой перезагрузке страницы. Кнопки «Новое» в тулбаре больше нет:
+// новые страницы этот файл не создаёт.
 //
 // Список страниц приходит с сервера, а ядро (window.App) собирает модуль
 // SYSTEM/app.js — тот грузится модулем, и модуль попадает в очередь выполнения
@@ -35,9 +33,9 @@
 // Точечной перезагрузки одной страницы больше нет (DOCS/decisions/117): правка
 // page.js видна после коммита, как и любая другая правка.
 (function () {
-    const newButton = document.getElementById('newButton');
-    const toolbar = newButton.closest('.toolbar');
-    const topbar = newButton.closest('.topbar');
+    const templateButton = document.getElementById('addButton');
+    const toolbar = templateButton.closest('.toolbar');
+    const topbar = templateButton.closest('.topbar');
     const generatedPages = [];
     // id страницы → функция её открытия: по ним восстанавливаем последнюю открытую
     const openers = new Map();
@@ -51,7 +49,7 @@
         for (const btn of toolbar.querySelectorAll('[data-page]')) btn.setAttribute('aria-pressed', 'false');
     }
 
-    // переключение на обычную вкладку (Flow/Kanban/Book/Feed) скрывает
+    // переключение на обычную вкладку (Flow/Kanban/Feed) скрывает
     // сгенерированные страницы: SYSTEM/tabs.js зовёт hideAll внутри showView,
     // поэтому покрыты и программные переключения (MissionTabs.show из app.js)
     //
@@ -81,7 +79,7 @@
         css.href = `PROJECTS/${folder}/page.css`;
         document.head.appendChild(css);
 
-        const btn = newButton.cloneNode(true);
+        const btn = templateButton.cloneNode(true);
         btn.id = `generatedPageButton${id}`;
         btn.title = title;
         btn.setAttribute('aria-label', title);
@@ -89,8 +87,6 @@
         btn.dataset.removable = 'true';
         btn.dataset.page = page.id;
         btn.dataset.pageId = id;
-        // читает PROJECTS/Book/book-tab.js — так карточка попадает в общий список разделов
-        btn.dataset.readme = `PROJECTS/${folder}/README.md`;
         // папку переименование меняет вместе с заголовком (см. /api/pages/rename),
         // поэтому SYSTEM/toolbar-menu.js обновляет её здесь после переименования
         btn.dataset.folder = folder;
@@ -182,21 +178,8 @@
         }
 
         btn.addEventListener('click', openPage);
-        toolbar.insertBefore(btn, newButton);
+        toolbar.insertBefore(btn, templateButton);
         openers.set(String(id), openPage);
-    }
-
-    // Завести страницу может любая кнопка с data-new-page: обе «+» в тулбаре
-    // (SYSTEM/index.html) ведут себя одинаково, а кнопка новой страницы в любом
-    // случае появится в левой группе рядом с newButton — он и есть её образец
-    async function createPage() {
-        const title = `Page ${generatedPages.length + 1}`;
-        const { id, folder } = await App.api('/api/pages/create', { title });
-        addPageButton(title, id, folder);
-    }
-
-    for (const btn of document.querySelectorAll('.topbar [data-new-page]')) {
-        btn.addEventListener('click', createPage);
     }
 
     // Восстановление страниц — после DOMContentLoaded: до него модуль

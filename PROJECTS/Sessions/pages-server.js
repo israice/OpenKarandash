@@ -1,10 +1,8 @@
 // Серверная половина страниц, которые заводит кнопка «+» в тулбаре
 // (SYSTEM/new-button.js). Каждая страница — настоящая папка в PROJECTS/ с
-// README.md (попадает в общий список разделов, book-tab.js), page.js — самим
+// README.md, page.js — самим
 // содержимым страницы — и page.css с её стилями: раздел живёт в своей папке
 // целиком, включая разметку (DOCS/decisions/014, DOCS/decisions/016).
-//
-// Клиентская половина — PROJECTS/Book/book-tab.js.
 
 const fs = require('fs');
 const path = require('path');

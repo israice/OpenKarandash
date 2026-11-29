@@ -3,8 +3,9 @@
 
 .toolbar-menu {
     position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
+    /* рейка стоит слева: меню раскрывается вправо, иначе уходит за край окна */
+    top: 0;
+    left: calc(100% + 8px);
     min-width: 220px;
     margin: 0;
     padding: 6px;
