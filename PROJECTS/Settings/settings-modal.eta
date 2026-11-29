@@ -47,7 +47,10 @@
                                     class="provider__button provider__button--connect"
                                     id="telegramConnectButton"
                                     aria-expanded="false"
-                                    aria-controls="telegramFields">Connect</button>
+                                    aria-controls="telegramFields">ADD</button>
+                            <button type="button"
+                                    class="provider__button"
+                                    id="telegramDisconnectButton" hidden>Disconnect</button>
                         </div>
                     </div>
                     <div class="telegram__fields" id="telegramFields" hidden>

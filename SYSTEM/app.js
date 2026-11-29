@@ -296,7 +296,7 @@ function init() {
     // композер на 15px влево от ленты (--sbw).
 
     // что берут вынесенные файлы: вкладки (tabs.js), Flow, Kanban, Karandash, Settings.
-    // Остальные имена (setSessionId, renderObsConnection, chatMessages,
+    // Остальные имена (setSessionId, chatMessages,
     // deselectSession, startCommentSession, openSession, getSessionId)
     // дописывает PROJECTS/Sessions/sessions.js — он грузится следующим тегом
     window.App = {

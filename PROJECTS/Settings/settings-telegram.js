@@ -1,6 +1,13 @@
-// Подключение Telegram: ключ бота и id людей через запятую, автосохранение с задержкой
-// после последней правки и опрос состояния моста, пока окно на экране. Серверная половина —
-// telegram-server.js.
+// Подключение Telegram: ключ бота и id людей через запятую вводятся в двух полях
+// и уезжают в .env по кнопке Save (серверная половина — telegram-server.js).
+// Кнопка живёт циклом ADD → Save → Edit:
+//   ADD  — данных в .env ещё нет, кнопка раскрывает поля;
+//   Save — появляется, когда заполнены оба поля, и сохраняет их в .env;
+//   Edit — данные уже сохранены, кнопка снова раскрывает поля, и после правки
+//          она же превращается в Save, чтобы заменить имеющиеся значения.
+// Отдельная кнопка Disconnect стирает ключ и гасит мост.
+// Сам ключ сервер наружу не отдаёт: в поле лежит маска из точек, и она же уходит
+// обратно, пока поле не тронули, — значит, ключ в .env менять не надо.
 //
 // Отдельный файл: у Telegram своё состояние (маска ключа, свои таймеры) и общих узлов с
 // провайдерами у него нет, кроме одного вызова api() и самого окна настроек.
@@ -10,48 +17,58 @@
 window.SettingsTelegram = (function () {
 
     function init({ settingsModal, api }) {
-        // ---------- подключение Telegram ----------
-
-        // Кнопка раскрывает под собой два поля — ключ бота и id людей через запятую;
-        // оба сохраняются сами, с задержкой после последней правки, и уезжают
-        // в .env (серверная половина — telegram-server.js). Сам ключ сервер наружу
-        // не отдаёт: в поле лежит маска из точек, и она же уходит обратно, пока
-        // поле не тронули, — значит, ключ в .env менять не надо
         const telegramConnectButton = settingsModal.querySelector('#telegramConnectButton');
+        const telegramDisconnectButton = settingsModal.querySelector('#telegramDisconnectButton');
         const telegramFields = settingsModal.querySelector('#telegramFields');
         const telegramTokenInput = settingsModal.querySelector('#telegramTokenInput');
         const telegramUsersInput = settingsModal.querySelector('#telegramUsersInput');
         const telegramStatus = settingsModal.querySelector('#telegramStatus');
         const telegramHint = settingsModal.querySelector('#telegramHint');
 
-        const TELEGRAM_SAVE_DELAY = 700;
-        let telegramSaveTimer = null;
-        let telegramConnected = false;
-        // трогали ли поле ключа в этом сеансе: пока нет — шлём null вместо значения,
+        // последний ответ /api/telegram/state: из него поля берут свои значения
+        // в момент раскрытия, чтобы прошлая отменённая правка не оставалась
+        let lastTelegramInfo = null;
+        let telegramHasToken = false;
+        // поля раскрыты на добавление/правку: пока человек в них, состояние с
+        // сервера не затирает набранное, и кнопка показывает Save, а не Edit
+        let telegramEditing = false;
+        // трогали ли поле ключа в этом сеансе правки: пока нет — шлём null вместо значения,
         // и сервер оставляет ключ в .env как есть. Иначе правка одних только id
-        // отправляла бы набранный ключ заново, а сервер на каждую букву гасил бы
-        // опрос и снова ходил в getMe
+        // отправляла бы маску заново, а сервер на каждый Save гасил бы опрос и снова ходил в getMe
         let telegramTokenTouched = false;
+
+        function bothFilled() {
+            return Boolean(telegramTokenInput.value.trim() && telegramUsersInput.value.trim());
+        }
+
+        // одна кнопка на три состояния: сочетание «в правке» и «обе поля заполнены»
+        // решает, что она говорит — Save (уехать в .env), Edit (данные уже там) или ADD
+        function renderTelegramButton() {
+            const asSave = telegramEditing && bothFilled();
+            const asEdit = telegramHasToken && !asSave;
+            telegramConnectButton.textContent = asSave ? 'Save' : asEdit ? 'Edit' : 'ADD';
+            // синий цвет — призыв к действию (ADD, Save), обычный — служебный (Edit)
+            telegramConnectButton.classList.toggle('provider__button--connect', !asEdit);
+        }
 
         function renderTelegram(info) {
             if (!info) return;
-            // маска приходит с сервера и в поле выглядит точками — своё значение
-            // затираем только тогда, когда человек его сейчас не набирает
-            if (document.activeElement !== telegramTokenInput) telegramTokenInput.value = info.tokenMask || '';
-            if (document.activeElement !== telegramUsersInput) telegramUsersInput.value = info.users || '';
-            if (info.ok !== false) telegramTokenTouched = false;
+            lastTelegramInfo = info;
+            telegramHasToken = Boolean(info.tokenMask);
+            // маска приходит с сервера и в поле выглядит точками; набранное человеком
+            // затираем только когда он сейчас не в правке — иначе опрос каждые
+            // несколько секунд стирал бы прямо набираемые значения
+            if (!telegramEditing) {
+                if (document.activeElement !== telegramTokenInput) telegramTokenInput.value = info.tokenMask || '';
+                if (document.activeElement !== telegramUsersInput) telegramUsersInput.value = info.users || '';
+            }
 
-            telegramConnected = Boolean(info.connected);
             telegramStatus.hidden = !info.connected;
             telegramStatus.textContent = info.connected ? 'Connected' : '';
-            // кнопка ведёт себя как у остальных провайдеров: пока моста нет —
-            // синий «Connect», у поднятого — обычный «Disconnect»
-            telegramConnectButton.textContent = info.connected ? 'Disconnect' : 'Connect';
-            telegramConnectButton.classList.toggle('provider__button--connect', !info.connected);
-            // у подключённого провайдера его настройки видны всегда (как строка
-            // с моделью), поэтому поля моста не прячем; у неподключённого их
-            // раскрывает сама кнопка, и текущий выбор человека мы не сбиваем
-            if (info.connected) telegramFields.hidden = false;
+            telegramDisconnectButton.hidden = !info.connected;
+            // поля открывает человек — ADD или Edit; сами мы их не раскрываем
+            if (!telegramEditing) telegramFields.hidden = true;
+            renderTelegramButton();
             telegramConnectButton.setAttribute('aria-expanded', String(!telegramFields.hidden));
 
             // подсказки под полями нет — строка занята только ошибкой сохранения
@@ -59,17 +76,19 @@ window.SettingsTelegram = (function () {
             telegramHint.classList.toggle('telegram__hint--error', Boolean(info.error));
         }
 
-        async function saveTelegram(token = telegramTokenTouched ? telegramTokenInput.value : null) {
-            renderTelegram(await api('/api/telegram/save', {
+        async function saveTelegram(token) {
+            const info = await api('/api/telegram/save', {
                 token,
                 users: telegramUsersInput.value,
-            }));
+            });
+            renderTelegram(info);
+            return info;
         }
 
         // «этот ключ опрашивает кто-то ещё» — временная штука на стороне сервера
         // (пересменка после его же перезапуска), она гаснет сама за десятки секунд.
-        // Открытая карточка об этом не узнаёт: сервер меняет состояние в памяти,
-        // но никому его не шлёт, — поэтому спрашиваем сами, пока окно на экране
+        // Открытая карточка об этом не узнает: сервер меняет состояние в памяти,
+        // но никому его не шлёт — поэтому спрашиваем сами, пока окно на экране
         const TELEGRAM_REFRESH_MS = 4000;
         let telegramRefreshTimer = null;
 
@@ -84,29 +103,54 @@ window.SettingsTelegram = (function () {
             clearInterval(telegramRefreshTimer);
             telegramRefreshTimer = null;
         }
+
         for (const input of [telegramTokenInput, telegramUsersInput]) {
             input.addEventListener('input', () => {
                 if (input === telegramTokenInput) telegramTokenTouched = true;
-                clearTimeout(telegramSaveTimer);
-                telegramSaveTimer = setTimeout(() => saveTelegram(), TELEGRAM_SAVE_DELAY);
+                // ADD превращается в Save, как только заполнены оба поля
+                renderTelegramButton();
             });
         }
 
         telegramConnectButton.addEventListener('click', async () => {
-            // у поднятого моста кнопка отключает его: пустой ключ стирает строку
-            // в .env и гасит опрос — id людей при этом остаются на месте
-            if (telegramConnected) {
-                clearTimeout(telegramSaveTimer);
-                telegramTokenInput.value = '';
-                await saveTelegram('');
-                telegramFields.hidden = true;
-                telegramConnectButton.setAttribute('aria-expanded', 'false');
+            // Save: оба поля заполнены — уезжают в .env. Ключ уходит только тот,
+            // что набирали в этом сеансе правки; иначе сервер хранит прежний
+            if (telegramEditing && bothFilled()) {
+                const info = await saveTelegram(telegramTokenTouched ? telegramTokenInput.value : null);
+                // сохранение удалось — поля закрываются, кнопка возвращается в Edit
+                if (info.ok !== false && !info.error) {
+                    telegramEditing = false;
+                    telegramTokenTouched = false;
+                    renderTelegram(info);
+                }
                 return;
             }
-            const show = telegramFields.hidden;
-            telegramFields.hidden = !show;
-            telegramConnectButton.setAttribute('aria-expanded', String(show));
-            if (show) telegramTokenInput.focus();
+            // ADD / Edit: раскрывают поля на заполнение или прячут обратно (отмена)
+            telegramEditing = !telegramEditing;
+            telegramTokenTouched = false;
+            if (telegramEditing) {
+                // начинаем всегда с того, что лежит в .env сейчас: правка с прошлого
+                // раза, отменённая закрытием полей, в них не остаётся
+                telegramTokenInput.value = lastTelegramInfo?.tokenMask || '';
+                telegramUsersInput.value = lastTelegramInfo?.users || '';
+                telegramFields.hidden = false;
+                telegramConnectButton.setAttribute('aria-expanded', 'true');
+                renderTelegramButton();
+                telegramTokenInput.focus();
+            } else {
+                telegramFields.hidden = true;
+                telegramConnectButton.setAttribute('aria-expanded', 'false');
+                renderTelegramButton();
+            }
+        });
+
+        telegramDisconnectButton.addEventListener('click', async () => {
+            // отключение стирает ключ: пустой ключ убирает строку в .env и гасит
+            // опрос — id людей при этом остаются на месте
+            telegramEditing = false;
+            telegramTokenTouched = false;
+            telegramTokenInput.value = '';
+            await saveTelegram('');
         });
 
         return { renderTelegram, startTelegramRefresh, stopTelegramRefresh };

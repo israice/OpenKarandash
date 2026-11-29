@@ -17,8 +17,6 @@ const path = require('node:path');
 const TOOLS = path.join(__dirname, '..');
 const rootArg = process.argv.indexOf('--root');
 const ROOT = rootArg > 0 && process.argv[rootArg + 1] ? path.resolve(process.argv[rootArg + 1]) : TOOLS;
-// норма «один файл — одна тема» (DOCS/decisions/022): 150–300 строк, за 400 — делить
-const MAX_LINES = 400;
 // чужой код (node_modules, вендор) и то, что сервер собирает сам (DATA): их размер
 // и их ошибки не наши. Сюда же — окружения и кэши инструментов: они весят больше
 // гигабайта и состоят из чужих пакетов, и их файлы попадали в счёт «наших
@@ -39,10 +37,8 @@ const MAX_LINES = 400;
 // rightmost-уровень у них один — это репозитории. Удалять их нельзя: в
 // json-renderer есть незакоммиченные правки (AGENTS.md, bun.lock), которых
 // главный git не хранит.
-const SKIP = new Set([
-    'node_modules', 'DATA', '.git', '.venv', 'hf-cache', 'vendor', '.kilo',
-    'json-render', 'json-renderer',
-]);
+// сам список — в SYSTEM/file-size/config.js: правится один раз для всех обходов
+const { SKIP } = require('./file-size/config');
 
 let failed = false;
 
@@ -78,30 +74,6 @@ function runReport(title, file, args) {
         console.log('НАШЛОСЬ:');
         console.log(String(error.stdout || '') + String(error.stderr || ''));
     }
-}
-
-// файлы проекта длиннее нормы: не ошибка, а повод делить — поэтому счёт,
-// а не провал (иначе проверка встала бы намертво на server.js и flow.js)
-function checkSize() {
-    process.stdout.write('размер файлов... ');
-    const long = [];
-    (function walk(dir) {
-        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-            if (SKIP.has(entry.name)) continue;
-            const full = path.join(dir, entry.name);
-            if (entry.isDirectory()) walk(full);
-            else if (entry.name.endsWith('.js')) {
-                const lines = fs.readFileSync(full, 'utf8').split('\n').length;
-                if (lines > MAX_LINES) long.push({ file: path.relative(ROOT, full), lines });
-            }
-        }
-    }(ROOT));
-    if (long.length === 0) {
-        console.log('чисто');
-        return;
-    }
-    console.log(`${long.length} файл(ов) длиннее ${MAX_LINES} строк — по DOCS/decisions/022 их пора делить:`);
-    for (const { file, lines } of long.sort((a, b) => b.lines - a.lines)) console.log(`  ${lines}\t${file}`);
 }
 
 // Размер, отсчитываемый от экрана (vh/vw), живёт в одном файле —
@@ -246,7 +218,8 @@ runReport('аргументы хода CLI', process.execPath, [path.join(TOOLS,
 // замок сервера: запуск, отказ, снятие и остановка. Проверка на временном файле,
 // настоящий замок работающего сервера она не трогает (DOCS/decisions/125)
 runReport('замок сервера', process.execPath, [path.join(TOOLS, 'SYSTEM', 'server-lock-check.js')]);
-checkSize();
+// размер файлов: новый или выросший длинный файл валит проверку (DOCS/decisions/142)
+runReport('размер файлов', process.execPath, [path.join(TOOLS, 'SYSTEM', 'file-size', 'check.js'), '--root', ROOT]);
 checkScreenUnits();
 checkPlaceholders();
 checkTopbarButtonIds();

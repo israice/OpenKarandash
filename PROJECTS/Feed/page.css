@@ -15,7 +15,7 @@
     align-items: stretch;
     justify-content: flex-start;
     height: var(--page-height);
-    padding: 72px 16px 16px;
+    padding: 16px 16px 16px var(--rail-width);
 }
 
 /* строка отбора над лентой: поиск и три выпадающих списка. В топбаре ей места

@@ -105,7 +105,12 @@ if (process.platform !== 'win32') {
     console.error('Живая проверка возможна только на Windows: сервер отвечает локальным запросам, а браузер ищется по путям Windows.');
     process.exit(3);
 }
-const child = spawn(process.execPath, [LIVE_CHECK, bodyFile, shotFile].filter(Boolean), { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+// вотчер перезагружает страницу только после коммита, а стили правятся до него:
+// без принудительной перезагрузки сценарий мерит старый CSS из кеша вкладки
+const reload = params.reload === '1' || scenarioArg === 'styles';
+const child = spawn(process.execPath, [LIVE_CHECK, bodyFile, shotFile].filter(Boolean), {
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, OK_LIVE_RELOAD: reload ? '1' : '' },
+});
 
 // первый вызов поднимает Edge, и node после этого может не вернуть управление, хотя
 // работа сделана. Поэтому конец определяем сами: по целому JSON в выводе и тишине
