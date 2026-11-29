@@ -48,6 +48,15 @@ let id = 0; const waits = new Map();
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && waits.has(m.id)) { waits.get(m.id)(m); waits.delete(m.id); } });
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; waits.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+// вкладка живёт между вызовами, а вотчер шлёт перезагрузку только после коммита:
+// без этого сценарий мерит незакоммиченный CSS из старого кеша страницы
+if (process.env.OK_LIVE_RELOAD === '1') {
+    await send('Page.enable');
+    await send('Network.enable');
+    await send('Network.setCacheDisabled', { cacheDisabled: true });
+    await send('Page.reload', { ignoreCache: true });
+    await sleep(2000); // ждём deferred-скрипты; обёртка дополнительно ждёт App/MissionTabs
+}
 const expr = fs.readFileSync(process.argv[2], 'utf8');
 const res = await send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
 console.log(JSON.stringify(res.result?.result?.value ?? res.result?.exceptionDetails ?? res, null, 2));
