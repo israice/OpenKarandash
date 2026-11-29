@@ -37,4 +37,5 @@ v0.0.219 - домашняя работа берёт тип из Comment, жив�
 v0.0.220 - проверка размера считает все текстовые файлы, кроме package-lock.json
 v0.0.221 - flow.css разбит на 6 модульных CSS-файлов (каждый ≤400 стр.), правило 022
 v0.0.222 - settings.css разбит на settings-core.css и settings-modules.css (каждый ≤400 стр.)
+v0.0.223 - karandash.js разбит на karandash-state.js, karandash-ui.js, karandash-core.js (каждый ≤400 стр.)
 v0.0.222 - страница Feed зарегистрирована в базе страниц и снова доступна в тулбаре
