@@ -28,7 +28,7 @@ v0.0.210 - Wait for version PR checks before enabling auto-merge (PR #5)
 v0.0.211 - Automate validated session updates from GitHub (PR #1)
 v0.0.212 - Unify desktop automation in the OpenKarandash project (PR #8)
 v0.0.213 - Fix persistent OpenCode binary selection (PR #10)
-v0.0.214 - screenshot added
+v0.0.214 - ход CLI переживает перезапуск сервера (PR #12)
 v0.0.215 - выпадающий список Model под слоем Karandash, не поверх красной рамки и окна комментария
 v0.0.216 - ход CLI переживает перезапуск сервера: процесс живёт вне сервера, вывод в файле, новый сервер подхватывает ход и доводит его в базе
 v0.0.217 - короткий старт сессии: меньше повторного поиска и перечитывания файлов
