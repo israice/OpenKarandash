@@ -28,8 +28,15 @@
     <!-- Редактор файла живёт целиком в PROJECTS/Graph: стили, скрипт и серверная половина. -->
     <link rel="stylesheet" href="PROJECTS/Graph/file-editor.css">
     <link rel="stylesheet" href="PROJECTS/Graph/vendor/easymde/easymde.min.css">
-    <!-- Вкладка Flow живёт целиком в PROJECTS/Flow: и стили, и скрипт. -->
-    <link rel="stylesheet" href="PROJECTS/Flow/flow.css">
+    <!-- Вкладка Flow живёт целиком в PROJECTS/Flow: и стили, и скрипт.
+         Стили разделены по компонентам (каждый ≤400 стр., правило 022):
+         канвас → ноды → действия → панели → профили → факты. -->
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-canvas.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-nodes.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-node-actions.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-node-panels.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-node-profiles.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-node-facts.css">
     <!-- Карта импортов для three.js: 3D-персонаж в ноде QA (PROJECTS/Flow/flow-minion.js)
          берёт библиотеку из node_modules голым специфером `three` — так же её
          импортируют адресные модули самой библиотеки (GLTFLoader). Стоит раньше
@@ -53,7 +60,8 @@
     <link rel="stylesheet" href="SYSTEM/styles/model-cascade.css">
 
     <!-- Настройки живут целиком в PROJECTS/Settings: и стили, и скрипт. -->
-    <link rel="stylesheet" href="PROJECTS/Settings/settings.css">
+    <link rel="stylesheet" href="PROJECTS/Settings/settings-core.css">
+    <link rel="stylesheet" href="PROJECTS/Settings/settings-modules.css">
     <!-- Вкладка Book живёт целиком в PROJECTS/Book: и стили, и скрипт. -->
     <link rel="stylesheet" href="PROJECTS/Book/book.css">
     <!-- Вкладка Telegram живёт целиком в PROJECTS/Telegram: и стили, и скрипт. -->
@@ -202,71 +210,71 @@
     <!-- Заслон первой сборки: самый первый отложенный скрипт, чтобы разделы,
          идущие ниже, могли звать window.MissionBoot.task (SYSTEM/boot.js). -->
     <script src="SYSTEM/boot.js" type="module"></script>
-    <script src="PROJECTS/Settings/settings-providers.js" defer></script>
-    <script src="PROJECTS/Settings/settings-screenshot.js" defer></script>
-    <script src="PROJECTS/Settings/settings-telegram.js" defer></script>
-    <script src="PROJECTS/Settings/settings-sandglass-tab.js" defer></script>
-    <script src="PROJECTS/Settings/settings-modal.js" defer></script>
-    <script src="PROJECTS/Settings/settings.js" defer></script>
+    <script src="PROJECTS/Settings/settings-providers.js" defer type="module"></script>
+    <script src="PROJECTS/Settings/settings-screenshot.js" defer type="module"></script>
+    <script src="PROJECTS/Settings/settings-telegram.js" defer type="module"></script>
+    <script src="PROJECTS/Settings/settings-sandglass-tab.js" defer type="module"></script>
+    <script src="PROJECTS/Settings/settings-modal.js" defer type="module"></script>
+    <script src="PROJECTS/Settings/settings.js" defer type="module"></script>
     <!-- 3D-рендер песочных часов вкладки Sandglass: ES-модуль (import three), поэтому type="module" -->
     <script src="PROJECTS/Settings/settings-sandglass.js" type="module"></script>
     <!-- book-tab.js раньше app.js был обязан: он строил #bookView сам, а app.js ищет
          его на старте для App.VIEWS. Теперь элемент приходит с разметкой страницы,
          но порядок оставлен — переставлять без нужды нечего -->
-    <script src="PROJECTS/Book/book-tab.js" defer></script>
+    <script src="PROJECTS/Book/book-tab.js" defer type="module"></script>
     <!-- telegram.js — по той же причине и с тем же оговорением, что book-tab.js -->
-    <script src="PROJECTS/Telegram/telegram.js" defer></script>
+    <script src="PROJECTS/Telegram/telegram.js" defer type="module"></script>
     <!-- ядро и вкладка Sessions — модули (DOCS/decisions/022): app.js импортирует
          SYSTEM/providers.js, sessions.js — свои ./sessions-*.js. Модульные скрипты
          без async выполняются в порядке документа наравне с defer, поэтому цепочка
          app.js → sessions.js → остальные файлы сохраняется -->
     <!-- общий механизм: пометку суждения рисуют все три отображения ленты -->
-    <script src="SYSTEM/judgment-badge.js" defer></script>
+    <script src="SYSTEM/judgment-badge.js" defer type="module"></script>
     <!-- тег модели над ответом — тем же порядком, до всех потребителей -->
-    <script src="SYSTEM/model-tag.js" defer></script>
+    <script src="SYSTEM/model-tag.js" defer type="module"></script>
     <script src="SYSTEM/app.js" type="module"></script>
     <script src="PROJECTS/Sessions/sessions.js" type="module"></script>
-    <script src="PROJECTS/Graph/file-editor.js" defer></script>
+    <script src="PROJECTS/Graph/file-editor.js" defer type="module"></script>
     <script src="PROJECTS/Graph/vendor/easymde/easymde.min.js" defer></script>
-    <script src="PROJECTS/Graph/md-editors.js" defer></script>
+    <script src="PROJECTS/Graph/md-editors.js" defer type="module"></script>
     <!-- Вкладка Flow разбита по темам (DOCS/decisions/022): flow.js — только
          сборка модулей и отложенные вызовы, всё предметное лежит рядом по
          одному вопросу на файл. Порядок тегов обязателен — flow.js зовёт
          модули по именам и в этом порядке. -->
-    <script src="PROJECTS/Flow/flow-nav.js" defer></script>
-    <script src="PROJECTS/Flow/flow-canvas.js" defer></script>
-    <script src="PROJECTS/Flow/flow-node-state.js" defer></script>
-    <script src="PROJECTS/Flow/flow-node-tree.js" defer></script>
-    <script src="PROJECTS/Flow/flow-panel-data.js" defer></script>
-    <script src="PROJECTS/Flow/flow-panels.js" defer></script>
-    <script src="PROJECTS/Flow/flow-selects.js" defer></script>
-    <script src="PROJECTS/Flow/flow-edges.js" defer></script>
-    <script src="PROJECTS/Flow/flow-layout.js" defer></script>
-    <script src="PROJECTS/Flow/flow-session-node.js" defer></script>
-    <script src="PROJECTS/Flow/flow-session-build.js" defer></script>
-    <script src="PROJECTS/Flow/flow-edit.js" defer></script>
-    <script src="PROJECTS/Flow/flow-panels-edit.js" defer></script>
-    <script src="PROJECTS/Flow/flow.js" defer></script>
+    <script src="PROJECTS/Flow/flow-nav.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-canvas.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-node-state.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-node-tree.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-panel-data.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-panels.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-selects.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-edges.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-layout.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-session-node.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-session-build.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-edit.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow-panels-edit.js" defer type="module"></script>
+    <script src="PROJECTS/Flow/flow.js" defer type="module"></script>
     <!-- 3D-персонаж в ноде QA: ES-модуль (import three), поэтому type="module" -->
     <script src="PROJECTS/Flow/flow-minion.js" type="module"></script>
-    <script src="PROJECTS/Flow/flow-session-sync.js" defer></script>
-    <script src="PROJECTS/Kanban/kanban.js" defer></script>
+    <script src="PROJECTS/Flow/flow-session-sync.js" defer type="module"></script>
+    <script src="PROJECTS/Kanban/kanban.js" defer type="module"></script>
     <!-- описание элемента идёт раньше режима: тот его вызывает при клике -->
-    <script src="PROJECTS/Karandash/element-desc.js" defer></script>
+    <script src="PROJECTS/Karandash/element-desc.js" defer type="module"></script>
     <!-- место элемента в коде: спрашивает индекс, поэтому тоже до режима -->
-    <script src="PROJECTS/Karandash/element-code.js" defer></script>
+    <script src="PROJECTS/Karandash/element-code.js" defer type="module"></script>
     <!-- вычисленные стили элемента: тоже до режима, он зовёт их при отправке -->
-    <script src="PROJECTS/Karandash/element-style.js" defer></script>
+    <script src="PROJECTS/Karandash/element-style.js" defer type="module"></script>
     <!-- сборка запроса: нужна и element-desc, и element-style, поэтому позже обоих -->
-    <script src="PROJECTS/Karandash/comment-prompt.js" defer></script>
-    <script src="PROJECTS/Karandash/karandash.js" defer></script>
-    <script src="SYSTEM/tabs.js" defer></script>
-    <script src="SYSTEM/new-button.js" defer></script>
-    <script src="SYSTEM/toolbar-reorder.js" defer></script>
-    <script src="SYSTEM/toolbar-menu.js" defer></script>
+    <script src="PROJECTS/Karandash/comment-prompt.js" defer type="module"></script>
+    <script src="PROJECTS/Karandash/karandash.js" defer type="module"></script>
+    <script src="SYSTEM/tabs.js" defer type="module"></script>
+    <script src="SYSTEM/new-button.js" defer type="module"></script>
+    <script src="SYSTEM/toolbar-reorder.js" defer type="module"></script>
+    <script src="SYSTEM/toolbar-menu.js" defer type="module"></script>
     <!-- после toolbar-menu.js: рисует иконку заготовки его каталогом
          (window.ToolbarIcons), а не своей копией списка -->
-    <script src="SYSTEM/new-icon-button.js" defer></script>
-    <script src="SYSTEM/sidebar-resize.js" defer></script>
+    <script src="SYSTEM/new-icon-button.js" defer type="module"></script>
+    <script src="SYSTEM/sidebar-resize.js" defer type="module"></script>
 </body>
 </html>
