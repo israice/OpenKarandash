@@ -19,11 +19,11 @@
 // Агент по умолчанию — тот, чей коннектор ведёт ход, когда сессия ничего не
 // говорит о своём CLI: пустой target или target удалённого коннектора
 // (DOCS/decisions/075, 078, 094 — в проекте остался только pi)
+const fs = require('fs');
 const any = require('./any.js');
 const cooldown = require('./cooldown.js');
 const outsideBrowser = require('./outside-browser.js');
 const registry = require('./run-registry.js');
-const { processAlive } = require('./spawn.js');
 
 const DEFAULT_AGENT = 'pi';
 
@@ -129,17 +129,27 @@ function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, ru
     function reattachLiveRuns() {
         const entries = registry.list();
         registry.sweep(entries); // файлы запусков, чьи записи не сохранились
+        const pending = [];
         for (const entry of entries) {
-            if (!processAlive(entry.pid)) {
-                registry.remove(entry.sessionId); // процесс умер — подхватывать нечего
+            // Вывода нет — дочитать нечего: запись убираем, ход не трогаем.
+            // Иначе в сессии осталось бы напоминание о ходе, которого не будет
+            if (!entry.outFile || !fs.existsSync(entry.outFile)) {
+                registry.remove(entry.sessionId);
                 continue;
             }
-            // подхват не ждём: ход идёт своим чередом, а следующие подхватываются
-            // сразу, а не по его окончании
-            byName(entry.agent).attach(entry).catch((error) => {
+            // Процесс CLI к этому моменту может уже закончиться: между падением
+            // сервера и его новым стартом проходит около минуты, а ход успевает
+            // кончиться. Раньше такая запись выбрасывалась («процесс умер —
+            // подхватывать нечего»), и ответ, уже дописанный CLI в файл,
+            // пропадал вместе с ней. Теперь подхват дочитывает файл и доводит
+            // ход, а процесс нужен ему только для остановки.
+            pending.push(byName(entry.agent).attach(entry).catch((error) => {
                 console.error(`[cli] the turn ${entry.sessionId} could not be resumed: ${error.message}`);
-            });
+            }));
         }
+        // подхват не ждём: ход идёт своим чередом, а следующие подхватываются
+        // сразу, а не по его окончании
+        return Promise.allSettled(pending);
     }
 
     return {
