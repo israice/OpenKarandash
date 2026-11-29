@@ -10,7 +10,7 @@ The file names used to say `chat` and nothing else did — that was the section'
 
 The tab where you talk to the locally installed CLI (**pi**, `DOCS/decisions/074`, `094`). You write a question, the server launches the connector you picked in the header, and the answer does not arrive as one lump at the end but as a **stream of events**: first the session id, then every tool call (`read app.js`, `bash git status`), then the text. The whole conversation goes into SQLite, so you can come back to it at any time.
 
-On the left is the **Sessions** panel with every conversation started from this interface. The interface-section cards (the README of each section) live in a separate top-menu tab — **Book** (`PROJECTS/Book/book-tab.js`).
+On the left is the **Sessions** panel with every conversation started from this interface.
 
 ## ✨ Features
 
@@ -110,7 +110,6 @@ The section is split by concern, so that a change in one thing does not touch th
 | `SYSTEM/providers.js` | providers and connections, the context gauge |
 | `SYSTEM/model-cascade.js` | the four dropdowns in the session header and the saved choice behind them — the same code and storage Settings uses |
 | `SYSTEM/sidebar-resize.js` | the handle on the panel's right edge: dragging the width, with persistence |
-| `PROJECTS/Book/book-tab.js` | the Book top-menu tab: cards for the interface sections that open their README |
 | `PROJECTS/Graph/file-editor.js` | the file editor panel the tab shows instead of the feed |
 | `server.js` | what belongs to no single tab: the CLI connectors, the `/api/agent/*` and `/api/sessions/*` routes, the session database |
 | `DATA/.sessions.db` | SQLite with sessions, messages and previews (not tracked by git) |

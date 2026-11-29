@@ -49,7 +49,7 @@ const KINDS = [
             'высот*', 'отступ*', 'прокладк*', 'рамк*', 'толщин*', 'шрифт*', 'размер*',
             'лев*', 'прав*', 'середин*', 'центр*', 'выглядит', 'криво', 'красиво', 'option', 'селект'],
         rules: 'клиент.md',
-        check: 'node TOOLS/live-verify/run.mjs styles select=<селектор> view=<вкладка> — числами, не снимком',
+        check: 'node TOOLS/live-verify/run.mjs styles select=<селектор> view=<вкладка> reload=1 — числами, не снимком',
     },
     {
         id: 'reload',
@@ -133,7 +133,10 @@ function codeAnchors(message) {
 function phrases(message) {
     const out = [];
     const named = [];
-    for (const m of message.matchAll(/«([^»]{2,40})»/g)) named.push(m[1]);
+    // строка «Section:» — описание раздела из отчёта, а не просьба: имя из неё
+    // уводит поиск к тегу модели, когда человек просит изменить ширину рейки
+    const source = String(message).replace(/Section:[^\n]*/gi, '');
+    for (const m of source.matchAll(/«([^»]{2,40})»/g)) named.push(m[1]);
     out.push(...named);
     const comment = (message.match(/Comment:\s*([\s\S]*)/i) || [, message])[1];
     const words = (comment.toLowerCase().match(/[a-zа-яё][a-zа-яё0-9-]{2,}/g) || [])
@@ -165,7 +168,11 @@ function matches(word, key) {
 }
 
 function kindOf(message) {
-    const words = (message.toLowerCase().match(/[a-zа-яё][a-zа-яё0-9-]{1,}/g) || []);
+    // просьба живёт в «Comment:»; остальные строки отчёта — описание контекста
+    // (например, «Section: … три отображения» перебивала «ширину» и давала wiring)
+    const text = String(message);
+    const comment = (text.match(/Comment:\s*([\s\S]*)/i) || [, text])[1];
+    const words = (comment.toLowerCase().match(/[a-zа-яё][a-zа-яё0-9-]{1,}/g) || []);
     let best = null;
     let bestScore = 0;
     for (const kind of KINDS) {

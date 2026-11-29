@@ -270,8 +270,7 @@
         // редактор файла нужно и с чужого экрана — Flow открывает так свои ноды-документы
         openFileModal(path) { fileModalEditor.open({ file: path, kind: 'file', label: path }); },
         closeFilePanel,
-        // тот же редактор файла, но для чужой панели: вкладка Book собирает свою
-        // сама (PROJECTS/Book/book-tab.js), а разметку узлов карты знает этот файл
+        // тот же редактор файла, но для чужой панели: разметку узлов карты знает этот файл
         createFileEditor: makeFileEditor,
         nodeByPath,
     };

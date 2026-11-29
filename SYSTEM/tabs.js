@@ -71,7 +71,13 @@
                     if (telegramMessages) telegramMessages.scrollTop = telegramMessages.scrollHeight;
                 }
                 if (name === 'flow') MissionFlow.center();
-                if (name === 'book') MissionBookTab.show();
+                // после показа вкладки Flow убираем display:none со всех нод —
+                // оно могло расставиться при восстановлении графа из БД
+                if (name === 'flow') {
+                    for (const n of document.querySelectorAll('#flowSurface .flow-node')) {
+                        n.style.display = '';
+                    }
+                }
                 // восстановление — не решение пользователя, поэтому своё значение
                 // lastView оно не переписывает. Иначе незнакомое имя вкладки (вкладку
                 // переименовали, скрипт раздела не дошёл) молча заменялось бы в

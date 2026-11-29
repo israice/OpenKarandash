@@ -22,11 +22,9 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    /* поля равные: справа 90px держали под значок версии, который висел в
-       этом углу поверх страницы; теперь значок в верхней панели
-       (SYSTEM/topbar.eta, решение 128) и поле убрано — колонка ленты
-       встала по центру */
-    padding: calc(var(--topbar-height) + 4px) 16px 16px 16px;
+    /* поля равные: значок версии уехал в левую рейку (SYSTEM/topbar.eta),
+       верхний отступ под полку больше не нужен — колонка ленты по центру */
+    padding: 16px;
 }
 
 /* ---------- панель списка сессий ---------- */
@@ -37,7 +35,7 @@
     flex-direction: column;
     width: 320px;
     flex: none;
-    padding: calc(var(--topbar-height) + 4px) 12px 16px;
+    padding: 16px 12px;
     border-right: 1px solid #2e3138;
     background: #16181c;
     /* панель не прокручивается вся: прокручивается список внутри неё, а
@@ -291,178 +289,3 @@
 }
 
 #chatButton.icon-button--running .icon-button__badge { display: block; }
-
-/* ---------- шапка сессии: агент и модель ---------- */
-
-/* Контейнер строки выбора — карточка: полоса с волосяной рамкой, как
-   композер под ней. Наполняет её SYSTEM/session-model-bar.js — тем же
-   каскадом из четырёх уровней (CLI / Gateway / Model / Effort), который стоял
-   ещё и в окне настроек (его стили — SYSTEM/styles/model-cascade.css),
-   поэтому здесь только раскладка: карточка и то, как уровни стоят в ней.
-
-   Раньше полосы не было, и четыре выпадающих списка висели на фоне страницы —
-   ряд не читался как шапка. */
-.chat-session-bar {
-    display: flex;
-    width: 100%;
-    max-width: var(--chat-content-width);
-    margin: 0 auto 10px;
-    padding: 10px 12px;
-    border: 1px solid #2e3138;
-    border-radius: 12px;
-    background: #1a1c21;
-}
-
-.chat-session-bar[hidden] { display: none; }
-
-/* длинные имена моделей не выталкивают каскад за пределы ленты */
-.chat-session-bar > .provider__model--cascade { flex: 1 1 auto; min-width: 0; }
-
-/* Каскад — сетка: четыре уровня в четырёх колонках, в каждой
-   подпись над значением. Раньше подпись стояла рядом со значением, и
-   подписи съедали треть ширины — значения пилюль пришлось ужимать до
-   обрезки («openc…» вместо «opencode»). Сетка отдаёт каждому уровню свою
-   колонку, и обрезки больше нет. Ширина колонок одинаковая: уровни
-   выглядят одной шкалой, а не списками разной длины. */
-.chat-session-bar .provider__model--cascade {
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-rows: auto auto;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    justify-items: stretch;
-    align-items: center;
-    gap: 6px 16px;
-}
-
-/* Подпись уровня — как подзаголовок у провайдера в настройках
-   (.provider-list__heading): мелкая прописная надпись.
-
-   Сдвиг подписи вправо — на столько же, на сколько текст внутри пилюли:
-   у select браузер добавляет к полям свои несколько пикселей, и без
-   сдвига подпись встала бы левее значения, а не над ним. */
-.chat-session-bar .provider__model-label {
-    padding-left: 14px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #6a6f78;
-}
-
-/* Пилюля уровня: рамка и высота, как у настоящего контрола. Без рамки она
-   тонула в фоне полосы и не читалась как управление. Значение стоит слева,
-   под подписью: колонка из подписи и значения читается как одна ячейка */
-.chat-session-bar .provider__select {
-    height: 32px;
-    padding: 0 8px;
-    border-color: #2e3138;
-    color: #e9e9ec;
-    text-align: left;
-    text-align-last: left;
-}
-
-.chat-session-bar .provider__select:hover { border-color: #3a3d45; }
-
-/* ---------- лента ---------- */
-
-.chat-messages {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    scrollbar-width: none;
-}
-
-.chat-messages[hidden] { display: none; }
-
-.chat-messages::-webkit-scrollbar { display: none; }
-
-/* ---------- датчик контекста ---------- */
-
-.chat-gauges {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    max-width: var(--chat-content-width);
-    margin: 0 auto 8px;
-    padding: 0 4px;
-}
-
-.chat-gauge {
-    font-size: 0.75rem;
-    color: #6a6f78;
-}
-
-/* ---------- композер ---------- */
-
-.chat-composer {
-    --composer-control-height: 38px;
-    display: flex;
-    align-items: flex-end;
-    gap: 10px;
-    width: 100%;
-    max-width: var(--chat-content-width);
-    margin: 0 auto;
-    padding: 10px;
-    border: 1px solid #2e3138;
-    border-radius: 12px;
-    background: #1a1c21;
-}
-
-/* переключатель режима общий с попапом Karandash (SYSTEM/styles/mode-switch.css),
-   поэтому высоту ему задаём здесь: в композере он встаёт в один ряд с полем и
-   кнопкой Send и обязан быть с ними одной высоты */
-.chat-composer .mode-switch {
-    --mode-switch-height: var(--composer-control-height);
-}
-
-.chat-composer[hidden] { display: none; }
-
-.chat-input {
-    flex: 1;
-    /* пол = высота соседних контролов, иначе однострочное поле проседает при
-       flex-end */
-    min-height: var(--composer-control-height);
-    max-height: 160px;
-    padding: 8px 10px;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: 0.88rem;
-    line-height: 22px;
-    color: #e9e9ec;
-    resize: none;
-    overflow-y: hidden;
-}
-
-.chat-input::placeholder { color: #6a6f78; }
-.chat-input:focus { outline: none; }
-
-.chat-send {
-    height: var(--composer-control-height);
-    padding: 0 16px;
-    border: 1px solid #3b6ea8;
-    border-radius: 8px;
-    background: #2b4d78;
-    font: inherit;
-    font-size: 0.82rem;
-    color: #f2f2f4;
-    cursor: pointer;
-}
-
-.chat-send:hover { background: #33598a; }
-
-.chat-send:focus-visible {
-    outline: 2px solid #6ea8fe;
-    outline-offset: 2px;
-}
-
-/* Stop вместо Send, пока идёт ход открытой сессии */
-.chat-send--stop {
-    border-color: #e5484d;
-    background: #e5484d;
-}
-
-.chat-send--stop:hover { background: #d43b40; }

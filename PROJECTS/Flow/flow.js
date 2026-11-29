@@ -26,6 +26,11 @@
             } else {
                 pendingCenter = true;
             }
+            // гарантируем, что все ноды видны — display:none могло расставиться
+            // при восстановлении графа из БД, когда активный поток не «New»
+            for (const n of document.querySelectorAll('#flowSurface .flow-node')) {
+                n.style.display = '';
+            }
         },
         // вызывается из PROJECTS/Flow/flow-session-sync.js по кнопке в тулбаре.
         // sessionId нужен для id нод (flowNode_<сессия>_<позиция>): по нему же
@@ -209,6 +214,27 @@
     // сигнал «вкладка Flow готова»: состояние доехало, меню и канвас собраны,
     // активный flow восстановлен. Слушает flow-session-sync.js — до этого
     // момента строить граф из сессии рано (активный flow ещё неизвестен)
+    // гарантируем, что все ноды видны: display:none могло расставиться при
+    // восстановлении графа из БД, когда активный поток не «New»
+    for (const n of document.querySelectorAll('#flowSurface .flow-node')) {
+        n.style.display = '';
+    }
+    // наблюдатель за изменениями стиля нод: если display:none расставится
+    // позже (например, при переключении пункта меню), сразу убираем его —
+    // все ноды на канвасе всегда видны
+    const surface = document.getElementById('flowSurface');
+    if (surface) {
+        new MutationObserver((mutations) => {
+            for (const m of mutations) {
+                if (m.type === 'attributes' && m.attributeName === 'style') {
+                    const n = m.target;
+                    if (n.classList.contains('flow-node')) {
+                        n.style.display = '';
+                    }
+                }
+            }
+        }).observe(surface, { attributes: true, attributeFilter: ['style'], subtree: true });
+    }
     document.dispatchEvent(new CustomEvent('flow-ready'));
     }
 })();

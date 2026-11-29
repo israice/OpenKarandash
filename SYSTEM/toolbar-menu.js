@@ -1,5 +1,5 @@
 // Кнопка "+" в тулбаре табов: выпадающее меню со всеми остальными кнопками
-// обеих групп тулбара (иконка + название + toggle показать/скрыть). Скрытые кнопки
+// группы тулбара (иконка + название + toggle показать/скрыть). Скрытые кнопки
 // прячутся из тулбара и переживают перезагрузку через localStorage. Выбранные
 // иконки — общие для всех окружений, поэтому хранятся на сервере
 // (SYSTEM/toolbar-icons-server.js), а не в localStorage конкретного браузера.
@@ -26,16 +26,6 @@
     const addButton = document.getElementById('addButton');
     if (!addButton) return;
     const toolbar = addButton.closest('.toolbar');
-
-    // Каталог иконок нужен и за пределами этого файла: кнопки-заготовки
-    // (SYSTEM/new-icon-button.js) рисуются сразу, при создании, и своей копии
-    // каталога заводить нельзя — разъедутся при правке. Отдаём наружу пару
-    // «нарисуй иконку по ключу»; тот же путь, что и у pickIcon ниже.
-    window.ToolbarIcons = {
-        apply(btn, iconKey) {
-            applyIcon(btn, iconKey);
-        },
-    };
 
     function loadHidden() {
         try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY)) || []); }
@@ -123,11 +113,10 @@
             // название встроенной кнопки — в toolbar_names, страницы «+» — в pages.title
             if (btn.dataset.pageId) {
                 // папка страницы переезжает вместе с заголовком (см. /api/pages/rename),
-                // а из неё грузится и README карточки Book, и сам модуль страницы
+                // а из неё грузится сам модуль страницы
                 const { folder } = await App.api('/api/pages/rename', { id: btn.dataset.pageId, title: newName });
                 if (folder) {
                     btn.dataset.folder = folder;
-                    btn.dataset.readme = `PROJECTS/${folder}/README.md`;
                 }
             }
             else { names[btn.id] = newName; await App.api('/api/toolbar/names/set', { buttonId: btn.id, name: newName }); }
@@ -153,9 +142,8 @@
     }
 
     function otherButtons() {
-        // обе группы тулбара: и правая с вкладками, и левая с кнопкой «Новое»
-        // и созданными ею страницами (SYSTEM/new-button.js) — иначе кнопки левой
-        // группы теряют сохранённые иконки и пропадают из этого меню
+        // все кнопки группы, кроме самого «+», включая созданные страницы
+        // (SYSTEM/new-button.js), иначе они теряют иконки и пропадают из меню
         return [...document.querySelectorAll('.toolbar .btn-group__btn')].filter((btn) => btn !== addButton);
     }
 
@@ -334,10 +322,6 @@
             const btn = document.getElementById(del.dataset.target);
             if (btn) {
                 if (btn.dataset.pageId) App.api('/api/pages/delete', { id: btn.dataset.pageId });
-                // кнопка-заготовка: на диске за ней ничего нет, но запись в базе
-                // есть, и без её удаления кнопка вернулась бы при перезагрузке
-                // страницы — удаление было бы видимым, но не настоящим
-                if (btn.dataset.toolbarButtonId) App.api('/api/toolbar/buttons/delete', { id: btn.dataset.toolbarButtonId });
                 if (btn.dataset.page) document.getElementById(btn.dataset.page)?.remove();
                 btn.remove();
             }

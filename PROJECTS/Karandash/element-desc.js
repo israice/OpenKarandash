@@ -22,7 +22,6 @@
         flowView: 'Flow',
         kanbanView: 'Kanban',
         telegramView: 'Telegram',
-        bookView: 'Book',
     };
 
     // ориентиры на пути к элементу — тулбары, боковые панели, модалки:

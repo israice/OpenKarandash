@@ -19,7 +19,6 @@ const gitHead = require('./git-head.js');
 const topbar = require('../topbar-server.js');
 const sessionsServer = require('../../PROJECTS/Sessions/sessions-server.js');
 const telegramServer = require('../../PROJECTS/Settings/telegram-server.js');
-const bookServer = require('../../PROJECTS/Book/book-server.js');
 const settingsServer = require('../../PROJECTS/Settings/settings-server.js');
 
 // корень проекта на два уровня выше: модуль лежит в SYSTEM/core
@@ -67,7 +66,6 @@ function renderPage(html, tail) {
         .replace('{{TOPBAR}}', () => topbar.render({ version: currentVersion() }))
         .replace('{{SESSION_VIEW}}', () => sessionsServer.renderView())
         .replace('{{TELEGRAM_VIEW}}', () => telegramServer.renderView())
-        .replace('{{BOOK_VIEW}}', () => bookServer.renderView())
         .replace('{{SETTINGS_MODAL}}', () => settingsServer.renderView())
         .replace('{{APP_HEAD}}', currentHead())
         .replace('{{VERSION_LIST}}', versionHistory());

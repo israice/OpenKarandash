@@ -20,7 +20,7 @@
 // говорит о своём CLI: пустой target или target удалённого коннектора
 // (DOCS/decisions/075, 078, 094 — в проекте остался только pi)
 const fs = require('fs');
-const any = require('./any.js');
+const any = require('./any-cli.js');
 const cooldown = require('./cooldown.js');
 const outsideBrowser = require('./outside-browser.js');
 const registry = require('./run-registry.js');

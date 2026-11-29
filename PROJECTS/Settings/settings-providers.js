@@ -80,8 +80,6 @@ window.SettingsProviders = (function () {
                     providerList.append(item);
                 }
             }
-
-            App.renderObsConnection();
         }
 
         function showProviderError(id, message) {

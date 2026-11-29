@@ -8,7 +8,7 @@
 // наполнение содержимым ноды сессии — в flow-session.js.
 (function () {
     window.FlowNodeState = function (ctx) {
-        const { flowGet, flowSet, nodeFlow } = ctx;
+        const { flowGet, flowSet, nodeFlow, surface } = ctx;
 
         // ноды сессии (dataset.session) в состояние Flow не попадают вовсе —
         // ни позицией, ни текстом, ни ребром. Хранить их значило бы держать
@@ -233,6 +233,9 @@
                 clone.id = id;
                 applyPersonalMeta(clone, flowById[id]);
                 ctx.surface.append(clone);
+                // убираем display:none, если клон шаблона тёмный — гарантируем
+                // видимость независимо от активного потока
+                clone.style.display = '';
                 fitNodeMenu(clone);
                 ctx.applyMenuOrder(clone);
                 ctx.attachAddBottom(clone);
@@ -332,13 +335,23 @@
                 savePosition(ctx.startNode);
             }
             restoreGraph();
+            // при первом показе вкладки убираем display:none со всех нод —
+            // оно могло расставиться при восстановлении графа из БД, когда
+            // активный поток не совпадал с «New». Все ноды видны по умолчанию;
+            // скрытие по потоку работает только при ручном переключении
+            // пунктом меню (setActiveFlow).
+            for (const n of surface.querySelectorAll('.flow-node')) {
+                n.style.display = '';
+            }
             // личная нода миньона должна стоять и тогда, когда страницу
             // перезагрузили прямо на его канвасе: setActiveFlow при таком
             // заходе не срабатывает. Общую заглушку здесь не заводим — на
             // канвасе сессии («321») она осталась бы лишней нодой рядом
             // с построенным графом
             if (PERSONAL_ROOTS[ctx.currentFlow]) ctx.ensureRootNode(ctx.currentFlow);
-            ctx.applyFlowVisibility(ctx.currentFlow);
+            // при первом открытии вкладки все ноды видны — отбор по потоку
+            // срабатывает только при ручном переключении пунктом меню
+            // (setActiveFlow вызывает applyFlowVisibility без forceAll)
             ctx.drawEdge();
         };
     };

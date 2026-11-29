@@ -13,6 +13,7 @@ import globals from 'globals';
 const SERVER = ['server.js', '**/*-server.js', 'SYSTEM/core/**/*.js', 'SYSTEM/cli/**/*.js', 'SYSTEM/checks.js', 'SYSTEM/secrets-scan.js',
     'SYSTEM/esm-links.js', 'SYSTEM/stop.js', 'SYSTEM/server-lock-check.js', 'SYSTEM/cli-args-check.js',
     'PROJECTS/Graph/graph-*.js', 'PROJECTS/Graph/search.js', 'PROJECTS/Browser/chrome-bridge.js', 'PROJECTS/Browser/sync-user-profile.js',
+    'SYSTEM/file-size/**/*.js',
     // вспомогательные скрипты TOOLS — обычный Node; сценарии live-verify сюда не входят:
     // это тела функций для страницы пульта (верхнеуровневые await/return), а не модули
     'TOOLS/next-numbers.js'];
@@ -21,7 +22,7 @@ const SERVER = ['server.js', '**/*-server.js', 'SYSTEM/core/**/*.js', 'SYSTEM/cl
 // «Клиентский код» в DOCS/agents/клиент.md): для файла-потребителя они приходят
 // извне, а не объявлены
 const APP_GLOBALS = ['App', 'MissionFlow', 'MissionFiles', 'MissionTabs', 'MissionPages', 'MissionKanban',
-    'MissionBookTab', 'MdEditors', 'SidebarResize', 'Settings', 'TurnJudgment', 'ModelTag'];
+    'MdEditors', 'SidebarResize', 'Settings', 'TurnJudgment', 'ModelTag'];
 // библиотеки, которые страница грузит сама (importmap и <script> в index.html)
 const VENDOR_GLOBALS = ['htmx', 'EasyMDE', 'THREE', 'CodeMirror'];
 
