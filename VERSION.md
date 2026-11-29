@@ -29,3 +29,4 @@ v0.0.211 - Automate validated session updates from GitHub (PR #1)
 v0.0.212 - Unify desktop automation in the OpenKarandash project (PR #8)
 v0.0.213 - Fix persistent OpenCode binary selection (PR #10)
 v0.0.214 - screenshot added
+v0.0.215 - выпадающий список Model под слоем Karandash, не поверх красной рамки и окна комментария
