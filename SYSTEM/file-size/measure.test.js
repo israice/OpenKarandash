@@ -21,8 +21,17 @@ test('measure finds a file longer than the threshold but not one exactly at it',
     assert.deepEqual(measure(root), [{ file: 'long.js', lines: 401 }]);
 });
 
-test('measure ignores skipped folders and non-code files', (t) => {
-    const root = tree(t, { 'node_modules/pkg.js': 500, 'notes.md': 600, 'src/style.css': 402 });
+test('measure finds long markdown and python files', (t) => {
+    const root = tree(t, { 'notes.md': 600, 'script.py': 500 });
+    assert.deepEqual(measure(root), [
+        { file: 'notes.md', lines: 600 },
+        { file: 'script.py', lines: 500 },
+    ]);
+});
+
+test('measure ignores skipped folders, the lock file and binary files', (t) => {
+    const root = tree(t, { 'node_modules/pkg.js': 500, 'package-lock.json': 900, 'src/style.css': 402 });
+    fs.writeFileSync(path.join(root, 'image.png'), Buffer.concat([Buffer.from([0]), Buffer.from('x\n'.repeat(500))]));
     assert.deepEqual(measure(root), [{ file: 'src/style.css', lines: 402 }]);
 });
 

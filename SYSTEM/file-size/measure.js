@@ -9,8 +9,9 @@ function measure(root, config = CONFIG) {
             if (config.SKIP.has(entry.name)) continue;
             const full = path.join(dir, entry.name);
             if (entry.isDirectory()) { walk(full); continue; }
-            if (!config.EXTENSIONS.has(path.extname(entry.name))) continue;
-            const lines = fs.readFileSync(full, 'utf8').split('\n').length;
+            const buffer = fs.readFileSync(full);
+            if (buffer.includes(0)) continue; // бинарник: строк в нём нет
+            const lines = buffer.toString('utf8').split('\n').length;
             if (lines > config.MAX_LINES) {
                 found.push({ file: path.relative(root, full).split(path.sep).join('/'), lines });
             }

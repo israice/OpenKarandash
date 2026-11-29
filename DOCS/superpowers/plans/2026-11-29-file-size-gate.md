@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Threshold exactly 400 lines, counted as `text.split('\n').length` (same as the old `checkSize`).
-- Extensions exactly `.js`, `.mjs`, `.cjs`, `.html`, `.css`, `.eta`; skip dirs exactly as in `SYSTEM/checks.js`.
+- All text files of any extension; binaries are skipped by a NUL byte; skip dirs exactly as in `SYSTEM/checks.js`, plus `package-lock.json`.
 - `--root <dir>` must keep working (branch gate runs checks against another working copy).
 - No new npm dependencies. `npm run check` must stay single-command.
 - Do not touch the 38 uncommitted files from other sessions; commit only files of this task.
