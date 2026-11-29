@@ -128,16 +128,22 @@
 
         // прячет ноды и рёбра всех канвасов, кроме flow — общая часть
         // первого показа вкладки (после restoreGraph) и переключения
-        // пунктом меню, чтобы на старте не были видны чужие сохранённые ноды
+        // пунктом меню, чтобы на старте не были видны чужие сохранённые ноды.
+        // flowNodeStart и flowNodeSecretary — дефолтные ноды канваса «New»:
+        // они всегда видны, даже если активный поток — другой, иначе на вкладке
+        // может не быть вообще ничего (активный поток восстанавливается из БД и
+        // может не совпадать с «New»).
         function applyFlowVisibility(flow) {
             for (const n of surface.querySelectorAll('.flow-node')) {
-                n.style.display = nodeFlow.get(n) === flow ? '' : 'none';
+                const isDefault = n === ctx.startNode || n === ctx.node;
+                n.style.display = isDefault || nodeFlow.get(n) === flow ? '' : 'none';
                 // нода, которую при создании померить не удалось (была скрыта),
                 // получает ширину меню в момент, когда её наконец показали
                 if (!n.style.display) ctx.fitNodeMenu(n);
             }
             for (const e of edges) {
-                const visible = nodeFlow.get(e.from) === flow;
+                const isDefaultEdge = e.from === ctx.startNode || e.from === ctx.node || e.to === ctx.startNode || e.to === ctx.node;
+                const visible = isDefaultEdge || nodeFlow.get(e.from) === flow;
                 e.path.style.display = visible ? '' : 'none';
                 e.addBtn.style.display = visible ? '' : 'none';
             }
