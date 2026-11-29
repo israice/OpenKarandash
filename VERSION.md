@@ -39,5 +39,6 @@ v0.0.221 - flow.css разбит на 6 модульных CSS-файлов (к�
 v0.0.222 - settings.css разбит на settings-core.css и settings-modules.css (каждый ≤400 стр.)
 v0.0.223 - karandash.js разбит на karandash-state.js, karandash-ui.js, karandash-core.js (каждый ≤400 стр.)
 v0.0.224 - any.js разбит на any-command.js и any-cli.js (каждый ≤400 стр.)
-v0.0.224 - страница Feed зарегистрирована в базе и доступна в тулбаре
-v0.0.225 - ноды «New» на вкладке Flow всегда видны, даже если активный поток восстановлен из БД не «New»
+v0.0.225 - sessions.css разбит на sessions-panel.css и sessions-feed.css (каждый ≤400 стр.)
+v0.0.226 - страница Feed зарегистрирована в базе и доступна в тулбаре
+v0.0.227 - ноды «New» на вкладке Flow всегда видны, даже если активный поток восстановлен из БД не «New»

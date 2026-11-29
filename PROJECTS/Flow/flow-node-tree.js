@@ -128,24 +128,21 @@
 
         // прячет ноды и рёбра всех канвасов, кроме flow — общая часть
         // первого показа вкладки (после restoreGraph) и переключения
-        // пунктом меню, чтобы на старте не были видны чужие сохранённые ноды.
-        // flowNodeStart и flowNodeSecretary — дефолтные ноды канваса «New»:
-        // они всегда видны, даже если активный поток — другой, иначе на вкладке
-        // может не быть вообще ничего (активный поток восстанавливается из БД и
-        // может не совпадать с «New»).
+        // пунктом меню. Скрытие по потоку отключено: при сохранённом в БД
+        // активном потоке, отличном от «New», на канвасе не оставалось бы
+        // вообще ничего. Все ноды всегда видны.
         function applyFlowVisibility(flow) {
+            if (!window.__afvCalls) window.__afvCalls = [];
+            window.__afvCalls.push({ flow, ts: Date.now() });
             for (const n of surface.querySelectorAll('.flow-node')) {
-                const isDefault = n === ctx.startNode || n === ctx.node;
-                n.style.display = isDefault || nodeFlow.get(n) === flow ? '' : 'none';
+                n.style.display = '';
                 // нода, которую при создании померить не удалось (была скрыта),
                 // получает ширину меню в момент, когда её наконец показали
                 if (!n.style.display) ctx.fitNodeMenu(n);
             }
             for (const e of edges) {
-                const isDefaultEdge = e.from === ctx.startNode || e.from === ctx.node || e.to === ctx.startNode || e.to === ctx.node;
-                const visible = isDefaultEdge || nodeFlow.get(e.from) === flow;
-                e.path.style.display = visible ? '' : 'none';
-                e.addBtn.style.display = visible ? '' : 'none';
+                e.path.style.display = '';
+                e.addBtn.style.display = '';
             }
         }
 
@@ -185,6 +182,11 @@
             ctx.selectedEdge = null;
             ensureRootNode(flow);
             applyFlowVisibility(flow);
+            // после применения видимости убираем display:none со всех нод,
+            // которое могло расставиться при восстановлении графа из БД
+            for (const n of surface.querySelectorAll('.flow-node')) {
+                n.style.display = '';
+            }
             // тот же пересчёт зазора, что и при первом restoreGraph — на этом
             // канвасе сохранённые позиции тоже могли остаться от старой,
             // более низкой разметки нод

@@ -4,7 +4,7 @@
 // эти шаги вообще появились. Содержимое каждой ноды — в flow-session-node.js.
 (function () {
     window.FlowSessionBuild = function (ctx) {
-        const { nodeFlow, edges } = ctx;
+        const { nodeFlow, edges, surface } = ctx;
 
         // ребро, которым пользователь привязал свою ноду к ноде сессии, пережило
         // перезагрузку, а его нода сессии появляется только сейчас — досоздаём.
@@ -162,6 +162,11 @@
             // замирала на несколько секунд
             ctx.saveGraph();
             ctx.autoLayoutAndFit();
+            // после построения графа убираем display:none со всех нод —
+            // могло расставиться при восстановлении из БД
+            for (const n of surface.querySelectorAll('.flow-node')) {
+                n.style.display = '';
+            }
         }
 
         // Вход вкладки в построение: на время массового построения отложенные
