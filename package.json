@@ -8,7 +8,7 @@
     "start": "docker compose up -d --build",
     "stop": "docker compose down",
     "check": "node SYSTEM/checks.js",
-    "test": "node --test SYSTEM/core/desktop-manager.test.js SYSTEM/core/desktop-sessions.test.js SYSTEM/core/github-updater.test.js SYSTEM/core/runs.test.js SYSTEM/core/run-turn.test.js SYSTEM/cli/spawn.test.js TOOLS/record-version.test.js SYSTEM/file-size/measure.test.js SYSTEM/file-size/compare.test.js SYSTEM/file-size/check.test.js TOOLS/homework/anchors.test.js",
+    "test": "node --test SYSTEM/core/desktop-manager.test.js SYSTEM/core/desktop-sessions.test.js SYSTEM/core/github-updater.test.js SYSTEM/core/runs.test.js SYSTEM/core/run-turn.test.js SYSTEM/cli/spawn.test.js TOOLS/record-version.test.js SYSTEM/file-size/measure.test.js SYSTEM/file-size/compare.test.js SYSTEM/file-size/check.test.js TOOLS/homework/anchors.test.js SYSTEM/core/watchdog-handover.test.js SYSTEM/cli/reattach.test.js",
     "ui": "node SYSTEM/ui-walk.mjs",
     "gate": "node SYSTEM/branch-gate.mjs",
     "branches": "node SYSTEM/branch-sweep.mjs"
