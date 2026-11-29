@@ -19,7 +19,7 @@
 // Агент по умолчанию — тот, чей коннектор ведёт ход, когда сессия ничего не
 // говорит о своём CLI: пустой target или target удалённого коннектора
 // (DOCS/decisions/075, 078, 094 — в проекте остался только pi)
-const any = require('./any.js');
+const any = require('./any-cli.js');
 const cooldown = require('./cooldown.js');
 const outsideBrowser = require('./outside-browser.js');
 const registry = require('./run-registry.js');

@@ -109,7 +109,7 @@ spawn.run = async (target, args, options) => {
     return '';
 };
 
-const any = require(path.join(ROOT, 'SYSTEM', 'cli', 'any.js'));
+const any = require(path.join(ROOT, 'SYSTEM', 'cli', 'any-cli.js'));
 
 // Обвязка хода: настоящая (SYSTEM/core/run-turn.js) пишет в базу и следит за
 // событиями, а здесь нужно только довести ход до запуска CLI. События потока
