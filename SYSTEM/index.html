@@ -28,8 +28,15 @@
     <!-- Редактор файла живёт целиком в PROJECTS/Graph: стили, скрипт и серверная половина. -->
     <link rel="stylesheet" href="PROJECTS/Graph/file-editor.css">
     <link rel="stylesheet" href="PROJECTS/Graph/vendor/easymde/easymde.min.css">
-    <!-- Вкладка Flow живёт целиком в PROJECTS/Flow: и стили, и скрипт. -->
-    <link rel="stylesheet" href="PROJECTS/Flow/flow.css">
+    <!-- Вкладка Flow живёт целиком в PROJECTS/Flow: и стили, и скрипт.
+         Стили разделены по компонентам (каждый ≤400 стр., правило 022):
+         канвас → ноды → действия → панели → профили → факты. -->
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-canvas.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-nodes.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-node-actions.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-node-panels.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-node-profiles.css">
+    <link rel="stylesheet" href="PROJECTS/Flow/flow-node-facts.css">
     <!-- Карта импортов для three.js: 3D-персонаж в ноде QA (PROJECTS/Flow/flow-minion.js)
          берёт библиотеку из node_modules голым специфером `three` — так же её
          импортируют адресные модули самой библиотеки (GLTFLoader). Стоит раньше

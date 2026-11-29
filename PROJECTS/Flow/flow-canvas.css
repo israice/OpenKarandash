@@ -1,0 +1,129 @@
+/* Вкладка Flow: канвас, рёбра, панель зума.
+   Вынесено из flow.css (разделение по компонентам, правило 022 — ≤400 строк на файл). */
+
+.flow-canvas {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: grab;
+    background-color: #131417;
+    /* точки — бесконечно повторяющийся фон на самом контейнере, а не на
+       ограниченном по размеру слое узлов, иначе за краем слоя фон обрывается */
+    background-image: radial-gradient(circle, #2b2e35 1.5px, transparent 1.5px);
+    background-size: 28px 28px;
+    background-position: 0 0;
+}
+
+.flow-canvas--panning {
+    cursor: grabbing;
+}
+
+.flow-canvas__surface {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 6000px;
+    height: 6000px;
+    transform-origin: 0 0;
+}
+
+.flow-canvas__edges {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 6000px;
+    height: 6000px;
+    overflow: visible;
+    pointer-events: none;
+}
+
+/* плюс посередине ребра — появляется по наведению на линию, кликом вставляет ноду */
+.flow-edge__add {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border-radius: 50%;
+    border: 1px solid #6ea8fe;
+    background: #1c1f26;
+    color: #6ea8fe;
+    font-size: 15px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.flow-edge__add:hover {
+    background: #6ea8fe;
+    color: #16181c;
+}
+
+.flow-canvas__zoom {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid #2e3138;
+    border-radius: 10px;
+    background: #1a1c21;
+}
+
+.flow-canvas__zoom-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: #a9adb6;
+    cursor: pointer;
+    font-size: 15px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.flow-canvas__zoom-btn:hover {
+    background: #262930;
+    color: #f2f2f4;
+}
+
+.flow-canvas__zoom-select {
+    max-width: 160px;
+    height: 34px;
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: #a9adb6;
+    font-size: 0.8rem;
+    line-height: 34px;
+    cursor: pointer;
+    /* без сброса UA-стилей нативный <select> в Windows-Chrome/Edge рисует
+       собственную внутреннюю рамку с отступом сверху — визуально «съезжает»
+       выше остальных кнопок в той же пилюле, хотя height у всех одинаковый */
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.flow-canvas__zoom-select:hover {
+    background: #262930;
+    color: #f2f2f4;
+}
+
+.flow-canvas__zoom-value {
+    min-width: 42px;
+    text-align: center;
+    font-size: 0.75rem;
+    color: #9a9ea6;
+}
+
+.flow-canvas__zoom[hidden] {
+    display: none;
+}
