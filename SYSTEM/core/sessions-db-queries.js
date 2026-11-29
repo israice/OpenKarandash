@@ -93,6 +93,20 @@ const getLastTurnParams = db.prepare(`
     WHERE session_id = ? AND role = 'user' ORDER BY position DESC LIMIT 1
 `);
 
+// последний вопрос сессии: ход, переживший сервер, продолжается с него —
+// вопрос в базе уже есть, второй раз его писать нельзя
+const getLastUserTurn = db.prepare(`
+    SELECT position, text, model, effort, mode FROM messages
+    WHERE session_id = ? AND role = 'user' ORDER BY position DESC LIMIT 1
+`);
+
+// ответ того же хода (строки после вопроса): на него ход дописывает учёт и
+// итог, когда ответ пришёл до падения сервера, а учёт — нет
+const getLastAssistant = db.prepare(`
+    SELECT position, text FROM messages
+    WHERE session_id = ? AND role = 'assistant' AND position > ? ORDER BY position DESC LIMIT 1
+`);
+
 // Превью в списке нужно только как «есть или нет»: сами байты отдаёт
 // /api/image/session-thumb отдельным адресом, и браузер берёт их из кэша.
 // В сводке thumb ездил строкой data-URL на каждую сессию, а список опрашивается
@@ -195,6 +209,7 @@ return {
     touchSession, setSessionThumb, setSessionContext, setSessionInfo, setSessionRateLimit,
     setDesktop, getDesktop, getStandbyDesktop, setStandbyDesktop, claimStandbyDesktop, clearStandbyDesktop,
     setMessageCreatedAt, lastMessageTime, getSessionMeta, getSessionTitle, getLastTurnParams,
+    getLastUserTurn, getLastAssistant,
     listSessions, getSessionThumb, listMessages, countNeedsAttention, sumSessionUsage, countMessages,
     listToolSteps, countToolSteps, getMessageRole, setMessageText,
     resetSessions, deleteMessagesBySession, deleteSessionById, deleteCliLinksBySession, deleteSession,

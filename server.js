@@ -98,6 +98,7 @@ const {
     setMessageToolIds, setMessageMode, setMessageInputSent, setMessageExtraMeta, touchSession,
     setSessionThumb, getSessionThumb, setSessionContext, setSessionInfo, setSessionRateLimit,
     setMessageCreatedAt, lastMessageTime, getSessionMeta, getSessionTitle, getLastTurnParams,
+    getLastUserTurn, getLastAssistant,
     listSessions, listMessages, sumSessionUsage, countMessages, listToolSteps,
     countToolSteps, getMessageRole, setMessageText, clip, toolResultText, toolResultImages, resetSessions,
     deleteSession, stampEvent, appendRaw, startExchange, extractTitle, sessionTitle, recordStep,
@@ -180,6 +181,11 @@ const runTurn = require('./SYSTEM/core/run-turn.js').create({
     // оставалось пустым во всех ходах, включая живые (DOCS/decisions/092)
     setMessageInputSent,
     setCliSession,
+    getCliSession,
+    // подхват хода, пережившего сервер: вопрос хода уже записан, второй раз его
+    // писать нельзя, а ответ дописывается в ту же строку (DOCS/decisions/141)
+    getLastUserTurn,
+    getLastAssistant,
     finishExchange,
     // цель хода — источник его строк: сессию можно продолжить другим CLI, а
     // колонка target в sessions при смене не перебивается, и по ней ход
@@ -240,6 +246,11 @@ bridge = telegram.init({
 // Сторож исчез — сервер умирает вместе с ним, иначе он остался бы один:
 // порт и база заняты, второй экземпляр не поднять (DOCS/decisions/125)
 serverLock.dieWithParent(() => telegram.stop());
+
+// Ходы, пережившие сервер: CLI живёт вне процесса сервера, и сервер упал —
+// ход продолжается. Новый сервер подхватывает его по реестру живых ходов и
+// читает вывод с того же места (DOCS/decisions/141).
+cli.reattachLiveRuns();
 
 // сводка по сессиям для списков и панелей — её читают Sessions и маршруты
 const sessionList = require('./SYSTEM/core/session-list.js').create({

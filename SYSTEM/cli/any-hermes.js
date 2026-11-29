@@ -103,6 +103,9 @@ function readUsage(file) {
 async function ask({ ctx, cli, target, args, usage, timeoutMs }) {
     const stdout = await cli(target, args, {
         timeoutMs,
+        // файл отчёта идёт вместе с запуском: подхват после перезапуска сервера
+        // берёт его из реестра живых ходов, а не из первого запуска хода
+        usage,
         onSpawn: (child) => { ctx.run.child = child; },
     }).catch((err) => { ctx.fail(err.message); return ''; });
 
