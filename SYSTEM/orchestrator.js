@@ -32,6 +32,7 @@ const report = {
     phases: {},
     repo: {},
     done: [],
+    autoFixed: [],
     blockers: [],
     ok: true,
 };
@@ -169,7 +170,7 @@ async function phaseRepo() {
     let ck = fs.readFileSync(checkpoint, 'utf8');
     if (lastCommit && !ck.includes(lastCommit)) { ck = ck.replace(/Последний коммит.*/, `Последний коммит | \`${lastCommit}\``); changed.push('COMMIT'); }
     if (versionLast && !ck.includes(versionLast)) { ck = ck.replace(/Версия \| \*\*(?:[^*]+)\*\*/, `Версия | **${versionLast}**`); changed.push('VERSION'); }
-    if (changed.length) { fs.writeFileSync(checkpoint, ck); report.done.push(`CHECKPOINT.md: синхронизировано (${changed.join(', ')})`); }
+    if (changed.length) { fs.writeFileSync(checkpoint, ck); report.autoFixed.push(`CHECKPOINT.md: синхронизировано (${changed.join(', ')})`); report.done.push(`CHECKPOINT.md: синхронизировано (${changed.join(', ')})`); }
     const repo = { branch: git('branch', '--show-current'), lastCommit, versionLast, envExists: fs.existsSync(path.join(ROOT, '.env')) };
     report.repo = repo;
     return repo;
@@ -218,7 +219,7 @@ async function stopOrchestratorServer() {
 async function phaseSession() {
     const alive = await serverAlive();
     if (!alive) {
-        report.blockers.push('сессия: сервер не отвечает, живой ход невозможен');
+        report.blockers.push('сессия: сервер не отвечает, живой ход невозможен. Поднимите сервер (node server.js) или дождитесь следующего запуска.');
         return { ok: false, skipped: 'server-down' };
     }
 
@@ -247,7 +248,7 @@ async function phaseSession() {
     }
 
     failed++;
-    throw new Error(`все провайдеры отказали (последний: ${lastError})`);
+    throw new Error(`все провайдеры отказали (последний: ${lastError}). Подключите провайдера в Settings (http://127.0.0.1:3001/settings) и задайте API-ключ, затем живые сессии начнут проходить автоматически.`);
 }
 
 async function runOneSession(agent) {
@@ -307,7 +308,15 @@ function finalize() {
     report.ok = failed === 0 && report.blockers.length === 0;
     fs.mkdirSync(REPORT_DIR, { recursive: true });
     fs.writeFileSync(REPORT, JSON.stringify(report, null, 2));
-    console.log(`\nИтог обслуживания: ${report.ok ? 'чисто' : failed + ' проблема(й)'}, блокеров: ${report.blockers.length}. Отчёт: ${REPORT}`);
+    console.log(`\nИтог обслуживания: ${report.ok ? 'чисто' : failed + ' проблема(й)'}, автоисправлено: ${report.autoFixed.length}, блокеров: ${report.blockers.length}. Отчёт: ${REPORT}`);
+    if (report.autoFixed.length) {
+        console.log('Автоисправлено:');
+        for (const fix of report.autoFixed) console.log(`  + ${fix}`);
+    }
+    if (report.blockers.length) {
+        console.log('Блокеры (требуют внимания):');
+        for (const b of report.blockers) console.log(`  ! ${b}`);
+    }
     process.exit(report.ok ? 0 : 1);
 }
 
