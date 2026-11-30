@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { create } = require('./run-turn.js');
+const { create } = require('./run-turn-core.js');
 
 // Обвязка хода проверяется на настоящих функциях, с подменённым хранилищем:
 // важно не то, какие строки базы прочёркивает обвязка, а что она НЕ делает
