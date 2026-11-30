@@ -62,28 +62,43 @@ function run({ serverFile, pollMs, logExit }) {
             return []; // не папка или её нет — просто нечего смотреть
         }
     };
-    const watchedFiles = () => {
+
+    // Ядро (перезапуск процесса): server.js, всё SYSTEM/core и SYSTEM/cli.
+    // Node держит require-кэш этих модулей до перезапуска процесса — правки
+    // не доезжают без рестарта.
+    const coreFiles = () => {
         try {
             return [
                 serverFile,
-                ...fs.readdirSync(path.join(ROOT, 'PROJECTS')).flatMap((name) => serverModules(path.join(ROOT, 'PROJECTS', name))),
-                ...serverModules(path.join(ROOT, 'SYSTEM')),
                 ...fs.readdirSync(path.join(ROOT, 'SYSTEM/core')).map((f) => path.join(ROOT, 'SYSTEM/core', f)),
-                // коннекторы CLI лежат своей папкой (DOCS/decisions/022) и правятся
-                // так же часто, как остальное ядро: без этого их правки не доезжали
-                // бы до сервера до ручного перезапуска
                 ...fs.readdirSync(path.join(ROOT, 'SYSTEM/cli')).map((f) => path.join(ROOT, 'SYSTEM/cli', f)),
             ];
         } catch {
-            return [serverFile]; // папку переименовывают прямо сейчас — замер не повод падать
+            return [serverFile];
         }
     };
+
+    // Фиче-модули (горячая перезагрузка без остановки): все *-server.js в
+    // PROJECTS/ и SYSTEM/. Сервер перезагружает их через require-кэш,
+    // не останавливая процесс (смотри reloadRoutes в server.js).
+    const featureFiles = () => {
+        try {
+            return [
+                ...fs.readdirSync(path.join(ROOT, 'PROJECTS')).flatMap((name) => serverModules(path.join(ROOT, 'PROJECTS', name))),
+                ...serverModules(path.join(ROOT, 'SYSTEM')),
+            ];
+        } catch {
+            return [];
+        }
+    };
+
+    const watchedFiles = () => [...coreFiles(), ...featureFiles()];
 
     // сломанная правка не должна ронять сторожа вместе с сервером:
     // файл с синтаксической ошибкой не запускаем, старый процесс продолжает работать
     const isValid = () => {
         // имя файла в сообщении: без него провал isValid отлаживается перебором
-        for (const file of watchedFiles()) {
+        for (const file of coreFiles()) {
             try {
                 execFileSync(process.execPath, ['--check', file], { stdio: 'ignore' });
             } catch {
@@ -219,8 +234,16 @@ function run({ serverFile, pollMs, logExit }) {
             return max; // файла нет — его правку всё равно поймает соседний
         }
     }, 0);
-    let mtime = latestMtime(watchedFiles());
+    let mtimeCore = latestMtime(coreFiles());
+    let mtimeFeature = latestMtime(featureFiles());
     let ownMtime = latestMtime(ownFiles());
+
+    // Горячая перезагрузка фиче-маршрутов: сторож шлёт серверу reloadRoutes,
+    // сервер перезагружает require-кэш и таблицу маршрутов без остановки.
+    const reloadFeatureRoutes = () => {
+        if (!child) return;
+        child.send({ reloadRoutes: true }, () => {});
+    };
     // true — ребёнок погашен, и в его обработчике exit поднимается новая копия
     // сторожа. Флаг живёт вне restart(), потому что гасит он сам ребёнка.
     // Пока флаг стоит, сторож сервером больше не управляет: иначе он поднимет
@@ -252,10 +275,16 @@ function run({ serverFile, pollMs, logExit }) {
             return;
         }
 
-        const current = latestMtime(watchedFiles());
-        if (current === mtime) return;
+        const currentCore = latestMtime(coreFiles());
+        if (currentCore !== mtimeCore) {
+            if (restart()) mtimeCore = currentCore;
+        }
 
-        if (restart()) mtime = current;
+        const currentFeature = latestMtime(featureFiles());
+        if (currentFeature !== mtimeFeature) {
+            reloadFeatureRoutes();
+            mtimeFeature = currentFeature;
+        }
     }, pollMs);
 
     process.on('exit', (code) => logExit(`watchdog exit: code=${code}`));

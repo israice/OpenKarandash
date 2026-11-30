@@ -22,9 +22,13 @@ function sameOrigin(req) {
     return site === 'same-origin' || site === 'none';
 }
 
-// createApi(routes) — обработчик запроса для http-server.js
+// createApi(routes) — обработчик запроса для http-server.js.
+// Возвращает объект с handler и refresh(): refresh заменяет таблицу маршрутов
+// без перезапуска процесса — для горячей перезагрузки фиче-модулей без остановки сервера.
 function createApi(routes) {
-    return async function handleApi(req, res, urlPath) {
+    let currentRoutes = routes;
+    return {
+        handler: async function handleApi(req, res, urlPath) {
         if (!sameOrigin(req)) {
             sendJson(res, { ok: false, error: 'Cross-origin request rejected' }, 403);
             return;
@@ -39,7 +43,7 @@ function createApi(routes) {
             return;
         }
 
-        const route = routes[urlPath];
+        const route = currentRoutes[urlPath];
         if (!route) {
             sendJson(res, { ok: false, error: 'Unknown endpoint' }, 404);
             return;
@@ -84,7 +88,9 @@ function createApi(routes) {
             // тело прежнее: App.api() читает JSON независимо от кода ответа
             sendJson(res, { ok: false, error: err.message }, 500);
         }
-    };
+    },
+    refresh: (newRoutes) => { currentRoutes = newRoutes; },
+};
 }
 
 module.exports = { createApi };

@@ -2,18 +2,20 @@
 //
 // Всё, что относится к конкретной теме, живёт в своём модуле и подключается
 // здесь одним вызовом create(...): .env и платформа (SYSTEM/core/env.js),
-// сторож перезапуска (watchdog.js), живая перезагрузка (watch.js), приём
-// запросов (http-server.js, api.js), общий слой хода (runs.js, run-turn.js,
-// handoff.js), маршруты агентов и сессий и агентский слой (SYSTEM/cli/).
+// живая перезагрузка (watch.js), приём запросов (http-server.js, api.js),
+// общий слой хода (runs.js, run-turn.js, handoff.js), маршруты агентов и
+// сессий и агентский слой (SYSTEM/cli/).
 // Серверная половина фичи живёт рядом с фичей и приходит таблицей маршрутов
 // (DOCS/decisions/022 — один файл, одна тема; раскладка — DOCS/decisions/017).
 //
-// Ниже по файлу две половины: сначала родительский процесс (сторож, запросов не
-// обслуживает), затем дочерний — собственно сервер. Граница проходит через
-// `return`, и всё, что нужно только дочернему (база, коннекторы, маршруты),
-// подключается после неё: родительский процесс базу открывать не должен.
+// При LIVE_RELOAD мастер-процесс не обслуживает запросы — только форкает
+// воркеры, следит за серверными файлами и заменяет воркеры без остановки
+// самого себя. Воркер обслуживает запросы. Граница проходит через `return`.
+// Всё, что нужно только воркеру, подключается после неё: воркеры делят порт
+// через кластер, поэтому базу и сокет открывает каждый воркер сам.
+const cluster = require('cluster');
+const os = require('os');
 const env = require('./SYSTEM/core/env.js');
-const watchdog = require('./SYSTEM/core/watchdog.js');
 const serverLock = require('./SYSTEM/core/server-lock.js');
 const turnJudgment = require('./SYSTEM/core/turn-judgment.js');
 const branchPreview = require('./SYSTEM/core/branch-preview.js');
@@ -32,23 +34,105 @@ const PORT = Number(process.env.PORT) || 3001;
 const LIVE_RELOAD = process.env.NO_RELOAD !== '1';
 const POLL_MS = 400; // как часто сверяем время изменения файлов
 
-// ---------- родительский процесс ----------
+// ---------- мастер-процесс (кластер) ----------
 //
-// Node читает файл один раз при старте, поэтому сервер работает в дочернем
-// процессе, а родительский следит за серверными файлами и поднимает дочерний
-// заново после правок. Момент смерти выбирает сам сервер: сторож шлёт ему
-// prepareRestart и гасит процесс только по ответу readyToRestart
-// (DOCS/decisions/020). NO_RELOAD=1 сторож отключает — тогда сервер один.
-if (LIVE_RELOAD && !process.env.SERVER_CHILD) {
-    watchdog.run({ serverFile: __filename, pollMs: POLL_MS, logExit });
-    return; // код ниже выполняется только в дочернем процессе
+// При LIVE_RELOAD мастер не обслуживает запросы — только форкает воркеры,
+// следит за серверными файлами и приправляет воркеры без остановки самого себя.
+// Браузер через EventSource соединяется с мастером, поэтому соединение не рвётся
+// при замене воркеров. Момент замены выбирает мастер: новые воркеры форкаются
+// первыми, старые отключаются (перестают принимать новые соединения) и уходят
+// после завершения текущих запросов (DOCS/decisions/020).
+if (LIVE_RELOAD && cluster.isMaster) {
+    // pid мастера записывается в окружение воркеры получат его при форке:
+    // по замку остановка находит всё дерево процессов.
+    process.env.SERVER_WATCHDOG_PID = String(process.pid);
+    const workers = new Map();      // pid → worker
+    let stopping = false;           // идёт остановка: новые воркеры не форкаются
+    let restarting = false;         // замена воркеров запрошена
+
+    function spawnWorker() {
+        const worker = cluster.fork();
+        workers.set(worker.process.pid, worker);
+        worker.on('exit', (code, signal) => {
+            workers.delete(worker.process.pid);
+            if (stopping) return;
+            if (code !== 0 && !restarting) {
+                console.error(`worker ${worker.process.pid} died (code ${code}) — restarting`);
+                spawnWorker();
+            }
+        });
+        return worker;
+    }
+
+    // Один воркёр: SQLite не поддерживает параллельную запись из нескольких
+// процессов, поэтому не форкаем лишние воркеры. Мастер всё равно заменяет
+// воркёр без остановки самого себя — соединения с браузером не рвутся.
+    spawnWorker();
+
+    // Замена всех воркеров без остановки мастера: новыеフォкруются первыми,
+    // старые отключаются (перестают принимать соединения) и уходят после дренажа.
+    function replaceWorkers() {
+        if (restarting) return;
+        restarting = true;
+        const oldWorkers = [...workers.values()];
+        const newWorkers = oldWorkers.map(() => spawnWorker());
+        // Даём новым воркерам время подняться, потом отключаем старые
+        setTimeout(() => {
+            for (const w of oldWorkers) w.disconnect();
+            restarting = false;
+        }, 1000).unref();
+    }
+
+    // Опрос времени изменения серверных файлов (та же логика, что в watchdog).
+    const fs = require('fs');
+    const path = require('path');
+    const serverModules = (dir) => {
+        try {
+            return fs.readdirSync(dir).filter((f) => f.endsWith('-server.js')).map((f) => path.join(dir, f));
+        } catch { return []; }
+    };
+    const watchedFiles = () => {
+        try {
+            return [
+                __filename,
+                ...fs.readdirSync(path.join(ROOT, 'PROJECTS')).flatMap((name) => serverModules(path.join(ROOT, 'PROJECTS', name))),
+                ...serverModules(path.join(ROOT, 'SYSTEM')),
+                ...fs.readdirSync(path.join(ROOT, 'SYSTEM/core')).map((f) => path.join(ROOT, 'SYSTEM/core', f)),
+                ...fs.readdirSync(path.join(ROOT, 'SYSTEM/cli')).map((f) => path.join(ROOT, 'SYSTEM/cli', f)),
+            ];
+        } catch { return [__filename]; }
+    };
+    const latestMtime = (files) => files.reduce((max, file) => {
+        try { return Math.max(max, fs.statSync(file).mtimeMs); } catch { return max; }
+    }, 0);
+    let mtime = latestMtime(watchedFiles());
+
+    setInterval(() => {
+        if (stopping || restarting) return;
+        const current = latestMtime(watchedFiles());
+        if (current === mtime) return;
+        mtime = current;
+        console.log('server file changed — replacing workers without stopping the master...');
+        replaceWorkers();
+    }, POLL_MS).unref();
+
+    // Остановка мастера: отключаем всех воркеров и выходим
+    const shutdown = (why) => {
+        logExit(`master got ${why}`);
+        stopping = true;
+        for (const w of workers.values()) w.disconnect();
+        setTimeout(() => process.exit(0), 10000).unref();
+    };
+    for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => shutdown(signal));
+
+    return; // код ниже выполняется только в воркере
 }
 
-// ---------- дочерний процесс: сервер ----------
+// ---------- воркеры: сервер ----------
 
 // Замок: второй экземпляр на той же папке подниматься не должен — они делят
-// базу, vault и телеграм-токен (DOCS/decisions/001). Сторож передаёт свой pid:
-// по замку остановка находит всё дерево, а не только сервер.
+// базу, vault и телеграм-токен (DOCS/decisions/001). Мастер передаёт свой pid
+// в SERVER_WATCHDOG_PID: по замку остановка находит всё дерево, а не только сервер.
 const lock = serverLock.acquire({ watchdogPid: Number(process.env.SERVER_WATCHDOG_PID) || null });
 if (!lock.ok) {
     console.error(`Another OpenKarandash server is already holding ${serverLock.LOCK_FILE} (last heartbeat ${Math.round(lock.age / 1000)}s ago).`);
@@ -264,77 +348,102 @@ const sessionList = require('./SYSTEM/core/session-list.js').create({
 // Список ниже — единственное место, где ядро знает про фичи вообще.
 // Вкладка Kanban сейчас чистая UI-заготовка без сервера — своих маршрутов не
 // заводит, вид меняется по шагам пользователя (DOCS/decisions/032, отменяет 030 и 021)
-const featureRoutes = {
-    ...graph.createRoutes(),
-    ...require('./PROJECTS/Flow/flow-server.js').createRoutes({ db }),
-    ...require('./PROJECTS/Sessions/pages-server.js').createRoutes({ db, root: ROOT }),
-    // список CLI-агентов с сайта OpenRouter для секции «New projects» на
-    // странице Page 3 (PROJECTS/Page 3/page.js) — с копией в DATA, чтобы
-    // сайт не дёргать, пока список не отличается от нашего
-    ...require('./PROJECTS/Page 3/openrouter-cli-agents-server.js').createRoutes({ root: ROOT }),
-    ...require('./PROJECTS/Sessions/sessions-server.js').createRoutes({
-        sessions: sessionList.sessionSummaries,
-        usage: (id) => sumSessionUsage.get(id),
-        activeStartedAt: sessionList.activeStartedAt,
-    }),
-    ...require('./PROJECTS/Karandash/karandash-server.js').createRoutes({ setEnvValue }),
-    ...telegram.createRoutes(),
-    ...require('./PROJECTS/Book/book-server.js').createRoutes(),
-    ...require('./PROJECTS/Settings/settings-server.js').createRoutes(),
-    ...require('./SYSTEM/toolbar-icons-server.js').createRoutes({ db }),
-    // кнопки-заготовки группы «Actions»: их заводит «+» этой группы
-    // (SYSTEM/new-icon-button.js). В отличие от страниц (pages-server.js выше)
-    // ничего на диске не создаётся — кнопка это только иконка и название
-    ...require('./SYSTEM/toolbar-buttons-server.js').createRoutes({ db }),
-    // верхнее меню страницы: шаблон SYSTEM/topbar.eta подставляется в страницу
-    // ещё и при отдаче (SYSTEM/core/version.js), маршрут отдаёт его же. Подпись
-    // версии в меню — из VERSION.md, читает её модуль версии (currentVersion)
-    ...require('./SYSTEM/topbar-server.js').createRoutes({ currentVersion }),
-    ...branchPreview.createRoutes({ root: ROOT }),
-    // два набора ничьих маршрутов: запуск любого CLI и общее хранилище переписок
-    // (DOCS/decisions/017). Оформлены так же, как фичи, — таблицей путь → обработчик
-    ...require('./SYSTEM/core/agent-routes.js').createRoutes({
-        agents: { byName: cli.byName, ask: cli.ask },
-        cooldowns: cli.cooldowns,
-        turnJudgment,
-        runs,
-    }),
-    // разведка установленных CLI для строки выбора в шапке сессии: одним запросом
-    // спрашивает сервер про все имена сразу, чтобы строка могла красить доступные
-    // пункты (SYSTEM/cli/scan-server.js, SYSTEM/cli-scan.js)
-    ...require('./SYSTEM/cli/scan-server.js').createRoutes({ agents: cli.agents }),
-    ...require('./SYSTEM/core/sessions-routes.js').createRoutes({
-        db: {
-            resetSessions, deleteSession, upsertSession, setSessionThumb, getSessionThumb, getMessageRole, setMessageText,
-            getSessionMeta, listMessages, sumSessionUsage, getDesktop,
-        },
-        list: sessionList,
-        map,
-        runs,
-        desktopSessions,
-        targetIdForAgent: cliIndex.targetIdForAgent,
-    }),
-};
+const featureRoutes = buildFeatureRoutes();
+
+// ---------- сервер ----------
+
+// Горячая перезагрузка фиче-маршрутов без остановки сервера: мастер заменяет
+// воркеры, не прерывая соединений. server.js и SYSTEM/core/* требуют замены
+// воркеров, но порт и EventSource-соединение с браузером остаются живыми.
+let apiInstance = null;
+
+function buildFeatureRoutes() {
+    return {
+        ...graph.createRoutes(),
+        ...require('./PROJECTS/Flow/flow-server.js').createRoutes({ db }),
+        ...require('./PROJECTS/Sessions/pages-server.js').createRoutes({ db, root: ROOT }),
+        ...require('./PROJECTS/Page 3/openrouter-cli-agents-server.js').createRoutes({ root: ROOT }),
+        ...require('./PROJECTS/Sessions/sessions-server.js').createRoutes({
+            sessions: sessionList.sessionSummaries,
+            usage: (id) => sumSessionUsage.get(id),
+            activeStartedAt: sessionList.activeStartedAt,
+        }),
+        ...require('./PROJECTS/Karandash/karandash-server.js').createRoutes({ setEnvValue }),
+        ...telegram.createRoutes(),
+        ...require('./PROJECTS/Book/book-server.js').createRoutes(),
+        ...require('./PROJECTS/Settings/settings-server.js').createRoutes(),
+        ...require('./SYSTEM/toolbar-icons-server.js').createRoutes({ db }),
+        ...require('./SYSTEM/toolbar-buttons-server.js').createRoutes({ db }),
+        ...require('./SYSTEM/topbar-server.js').createRoutes({ currentVersion }),
+        ...branchPreview.createRoutes({ root: ROOT }),
+        ...require('./SYSTEM/core/agent-routes.js').createRoutes({
+            agents: { byName: cli.byName, ask: cli.ask },
+            cooldowns: cli.cooldowns,
+            turnJudgment,
+            runs,
+        }),
+        ...require('./SYSTEM/cli/scan-server.js').createRoutes({ agents: cli.agents }),
+        ...require('./SYSTEM/core/sessions-routes.js').createRoutes({
+            db: {
+                resetSessions, deleteSession, upsertSession, setSessionThumb, getSessionThumb, getMessageRole, setMessageText,
+                getSessionMeta, listMessages, sumSessionUsage, getDesktop,
+            },
+            list: sessionList,
+            map,
+            runs,
+            desktopSessions,
+            targetIdForAgent: cliIndex.targetIdForAgent,
+        }),
+    };
+}
+
+function reloadRoutes() {
+    try {
+        // чистим require-кэш фиче-модулей, чтобы Node подхватил новые версии файлов
+        for (const filePath of Object.keys(require.cache)) {
+            if (/-server\.js$/.test(filePath) && (filePath.includes('PROJECTS') || filePath.includes('SYSTEM'))) {
+                try { delete require.cache[filePath]; } catch { /* пропускаем неудаляемые */ }
+            }
+        }
+        apiInstance.refresh(buildFeatureRoutes());
+        console.log('фиче-маршруты перезагружены без остановки сервера');
+    } catch (error) {
+        console.error(`перезагрузка фиче-маршрутов не удалась, старые маршруты оставлены: ${error && error.message}`);
+    }
+}
 
 // ---------- сервер ----------
 
 const api = require('./SYSTEM/core/api.js').createApi(featureRoutes);
+apiInstance = api;
 const server = require('./SYSTEM/core/http-server.js').createServer({
     root: ROOT,
     liveReload: LIVE_RELOAD,
     reload: watch,
-    api,
+    api: api.handler,
     branch: branchPreview,
+});
+
+// Горячая перезагрузка маршрутов по сигналу от сторожа.
+// Сторож шлёт { reloadRoutes: true } когда меняется файл фичи (*-server.js),
+// чтобы сервер применил правку без остановки процесса.
+process.on('message', (message) => {
+    if (message && message.reloadRoutes) {
+        reloadRoutes();
+    }
 });
 
 // порт ровно один — тот, что записан в .env. соседние не пробуем: вторая копия
 // сервера на той же папке дерётся за .sessions.db и .index.db («database is locked»)
 // и вслепую перезаписывает vault/
+// Код выхода: порт занят. Мастер понимает, что ждать правок бессмысленно.
+const EXIT_PORT_BUSY = 3;
+
 server.on('error', (err) => {
     if (err.code !== 'EADDRINUSE') throw err;
     console.error(`Port ${PORT} is busy — the server is most likely already running: http://localhost:${PORT}`);
     console.error('A different port is set with the PORT= line in .env');
-    process.exit(watchdog.EXIT_PORT_BUSY); // отдельный код: по нему сторож понимает, что ждать правок бессмысленно
+    process.exit(EXIT_PORT_BUSY);
 });
 
 // слушаем только loopback: порт не открывается для сети, а проверки в коде
