@@ -1,0 +1,187 @@
+/* ---------- подключение Telegram ---------- */
+/* фирменный голубой Telegram (Simple Icons) — используется только здесь,
+   у остальных провайдеров нет своего брендового цвета и своей иконки */
+:root {
+    --telegram-blue: #2AABEE;
+}
+
+/* карточка стоит последней в окне настроек, после экрана для скриншотов */
+.provider--telegram {
+    margin-top: 10px;
+}
+
+.telegram__title {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.telegram__icon {
+    flex: 0 0 auto;
+    margin-top: 1px;
+    color: var(--telegram-blue);
+}
+
+/* зелёный кружок .provider__status — общий индикатор «подключено» у всех
+   провайдеров; у Telegram он единственный перекрашен в фирменный голубой,
+   чтобы карточка бота узнавалась с первого взгляда, а не терялась в списке */
+.telegram__status::before {
+    background: var(--telegram-blue);
+}
+
+/* поля токена и id стоят не голыми строками под кнопкой, а в отдельном
+   вложенном «конверте» — своим фоном и рамкой они читаются как один блок
+   настроек моста, а не продолжение строки Connected/Disconnect */
+.telegram__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #232a33;
+    border-left: 2px solid var(--telegram-blue);
+    border-radius: 10px;
+    background: #14171c;
+}
+
+.telegram__fields[hidden] {
+    display: none;
+}
+
+.telegram__field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.telegram__field-label {
+    font-size: 0.74rem;
+    color: #8b909a;
+}
+
+/* .provider__input в остальных местах — короткая пилюля рядом с выбором
+   модели; здесь полю нужна вся ширина диалога под длинный токен бота или
+   список id, и глубокое скругление 999px превращало бы его в вытянутый овал —
+   форме токена больше подходит обычный скруглённый прямоугольник во всю ширину */
+.telegram__input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: #22252b;
+    font: inherit;
+    font-size: 0.82rem;
+    color: #e9e9ec;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.telegram__input::placeholder { color: #6b6f78; }
+
+.telegram__input:hover { background: #2a2d34; }
+
+.telegram__input:focus-visible {
+    outline: none;
+    border-color: var(--telegram-blue);
+}
+
+/* подсказка и ошибка сохранения — своей строкой под обоими полями */
+.telegram__hint {
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: #8b909a;
+}
+
+.telegram__hint--error { color: #ff9a9d; }
+
+.screenshot-screen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.screenshot-screen__preview {
+    display: block;
+    width: 100%;
+    max-width: 160px;
+    margin: 0 auto;
+    border-radius: 6px;
+    border: 1px solid #333;
+}
+
+/* ---------- выбор окружения CLI ---------- */
+
+.picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.picker__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #2e3138;
+    border-radius: 10px;
+    background: #16181c;
+    font: inherit;
+    font-size: 0.88rem;
+    color: #e9e9ec;
+    text-align: left;
+    cursor: pointer;
+}
+
+.picker__item:hover { background: #22252b; border-color: #3b6ea8; }
+
+.picker__item:focus-visible {
+    outline: 2px solid #6ea8fe;
+    outline-offset: 2px;
+}
+
+.picker__version {
+    font-size: 0.76rem;
+    color: #8b909a;
+}
+
+.provider__error {
+    margin-top: 8px;
+    font-size: 0.78rem;
+    color: #ff9a9d;
+}
+
+/* ---------- вкладка Sandglass: счётчик + честные песочные часы ----------
+   Счётчик тикает в settings.js (renderSandglassCountdown), доля прошедшего
+   времени пишется в data-elapsed на .sandglass. Сам рисунок — не SVG, а
+   3D-рендер на three.js (PROJECTS/Settings/settings-sandglass.js, перенос
+   формы из https://github.com/khanmjk/Hourglass_Fable5 без их физического
+   движка): верхняя и нижняя куча песка и струйка в горлышке двигаются там,
+   этот файл только про размер и расположение canvas. */
+
+.sandglass {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 0 8px;
+}
+
+.sandglass__countdown {
+    font-variant-numeric: tabular-nums;
+    font-size: 1.3rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #e9e9ec;
+}
+
+.hourglass {
+    display: block;
+    width: 96px;
+    height: 96px;
+}

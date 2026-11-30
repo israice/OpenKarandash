@@ -1,0 +1,143 @@
+/* Вкладка Flow: личные стартовые ноды профилей (QA, бэкенд, профиль), меню ноды, миньон.
+   Вынесено из flow.css (разделение по компонентам, правило 022 — ≤400 строк на файл). */
+
+/* --- личная стартовая нода миньона QA (шаблон #flowNodeQaTemplate) ---
+   отличается от обычной карточки тёмно-оранжевым фоном: на канвасе видно, что
+   это точка входа его flow, а не очередной узел цепочки.
+   Фон держим той же градиентной схемой и той же тёмностью, что у обычной ноды,
+   только в оранжевом тоне — иначе карточка выбивается из палитры канваса */
+.flow-node--qa {
+    background: linear-gradient(180deg, #2a1a12, #20130d);
+    border-color: #4a2c1c;
+    /* карточка в две колонки: слева вертикальное меню, справа прежнее содержимое.
+       Ширины обычной ноды на две колонки не хватает, поэтому личная нода шире.
+       Меню выведено из потока (position: absolute в правиле ниже), иначе его
+       кнопки тянули бы высоту всей карточки под себя; высоту задаёт правая
+       колонка, а место под меню держит отступ слева */
+    /* правая колонка держит прежние 254px, левая занимает столько, сколько
+       попросило меню: ширину меряет fitNodeMenu в flow.js и кладёт её в
+       --flow-node-menu. Значение по умолчанию — на случай, если померить не
+       успели (нода ещё скрыта) */
+    width: calc(254px + var(--flow-node-menu, 132px));
+    padding-left: var(--flow-node-menu, 132px);
+}
+
+/* правая колонка личной ноды — всё, что было в карточке до появления меню */
+.flow-node__main {
+    /* без этого длинный текст тела распирает колонку шире карточки */
+    min-width: 0;
+}
+
+/* вертикальное меню в левой части ноды: кнопки «иконка + название» столбиком.
+   Колонка фиксированной ширины, чтобы названия кнопок стояли ровно друг под другом */
+.flow-node__menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    /* колонка занимает ровно высоту карточки, которую задала правая часть */
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    /* ширина — по самой длинной надписи кнопки, её считает fitNodeMenu */
+    width: var(--flow-node-menu, 132px);
+    padding: 14px 8px;
+    /* кнопок больше, чем влезает в эту высоту: до остальных добираются
+       прокруткой самой колонки (колесо над ней не зумит канвас — см. обработчик
+       wheel в flow.js), а не растягиванием ноды. Саму полосу прокрутки прячем:
+       на карточке канваса она лишний визуальный шум, прокрутка при этом работает */
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    /* цвет полосы меню зависит от роли карточки — переопределяется
+       переменной ниже, у QA работает то же значение через fallback */
+    border-right: 1px solid var(--flow-node-accent, #4a2c1c);
+}
+
+.flow-node__menu::-webkit-scrollbar {
+    display: none;
+}
+
+/* --- личная стартовая нода бэкенд-разработчика (шаблон #flowNodeBackendTemplate,
+   PROJECTS/Flow/profiles/Backend developer/) --- та же двухколоночная раскладка и тот же фон, что у
+   QA: обе личные ноды — точка входа профиля, а не разные семейства карточек,
+   поэтому фон/рамка/полоса меню — общие правила .flow-node--qa, а не свой цвет */
+.flow-node--backend {
+    background: linear-gradient(180deg, #2a1a12, #20130d);
+    border-color: #4a2c1c;
+    width: calc(254px + var(--flow-node-menu, 132px));
+    padding-left: var(--flow-node-menu, 132px);
+}
+
+/* --- личная стартовая нода Secretary/UI developer/HR (шаблон
+   #flowNodeProfileTemplate) --- те же правила, что у .flow-node--qa и
+   .flow-node--backend: все личные ноды — один и тот же визуальный вход в
+   профиль, разным должно быть только содержимое панелей, не цвет карточки */
+.flow-node--profile {
+    background: linear-gradient(180deg, #2a1a12, #20130d);
+    border-color: #4a2c1c;
+    width: calc(254px + var(--flow-node-menu, 132px));
+    padding-left: var(--flow-node-menu, 132px);
+}
+
+/* вращающийся 3D-персонаж в шапке ноды QA, слева от заголовка
+   (PROJECTS/Flow/flow-minion.js вставляет канвас первым в .flow-node__header).
+   Размер фиксированный: pixelRatio растит только атрибуты canvas, не CSS-размер */
+.flow-node__minion {
+    flex: 0 0 auto;
+    width: 56px;
+    height: 72px;
+    border-radius: 8px;
+    background: radial-gradient(ellipse at center, rgba(214, 168, 96, 0.16), rgba(30, 22, 16, 0.2));
+}
+
+.flow-node__menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    /* при нехватке высоты кнопки не сплющиваются, а уезжают под прокрутку */
+    flex: 0 0 auto;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #a9adb6;
+    font: inherit;
+    font-size: 0.72rem;
+    line-height: 1;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.flow-node__menu-item:hover {
+    background: #2b4d78;
+    color: #f2f2f4;
+}
+
+.flow-node__menu-item:focus-visible {
+    outline: 1px solid #6ea8fe;
+    outline-offset: 1px;
+}
+
+/* выбранный пункт меню: пока открыта его панель, кнопка остаётся подсвеченной */
+.flow-node__menu-item--active {
+    background: #2b4d78;
+    color: #f2f2f4;
+}
+
+/* режим перетаскивания кнопок меню (долгое нажатие) — та же слабая тряска,
+   что и у вопросов: карточка мелкая, поворот тулбара здесь слишком размашист */
+.flow-node__menu--reorder .flow-node__menu-item {
+    animation: flow-question-shake 0.16s ease-in-out infinite;
+    user-select: none;
+}
+
+.flow-node__menu--reorder .flow-node__menu-item--dragging {
+    animation: none;
+    cursor: grabbing;
+    opacity: 0.85;
+    position: relative;
+    z-index: 5;
+}
