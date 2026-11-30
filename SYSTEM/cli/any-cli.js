@@ -72,6 +72,7 @@ function create(deps, name) {
     const turn = createRun({ name, db, runTurn });
 
     let activeTarget = null;
+    let modelsList = null; // каталог моделей активного CLI, заполняется при connect
 
     const cli = (target, args, options) => run(target.cmd, [...target.args, ...args], {
         ...options,
@@ -224,14 +225,19 @@ function create(deps, name) {
         return { args: plain, cleanup: noop };
     }
 
-async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homework, plan, profile }, send) {
+async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homework, plan, profile, resume }, send) {
     if (!activeTarget) return send({ type: 'error', error: `${name} is not connected` });
     const connectedTarget = activeTarget;
     const target = { ...connectedTarget, desktopSessionId: null };
     if (!prompt) return send({ type: 'error', error: 'Empty request' });
 
     const family = await familyOfTarget(connectedTarget);
-    const { resumeId, handoff } = await resumeAndHandoff(sessionId, target.id, hints, skill, homework, plan, prompt);
+    // При fallback на другую модель того же CLI (лимит на текущей) ход не
+    // пишет вопрос во второй раз: resume=true заставляет runTurn взять последний
+    // вопрос из базы вместо startExchange (DOCS/decisions/097 — вопрос человека
+    // не дублируется).
+    const { resumeId, handoff } = resume ? { resumeId: null, handoff: '' }
+        : await resumeAndHandoff(sessionId, target.id, hints, skill, homework, plan, prompt);
     const text = handoff + prompt;
     // флаг одобрения прав — из справки этого же CLI (headlessApproveFlag):
     // ход неинтерактивный, и право «спросить человека» в нём означало бы
@@ -252,7 +258,7 @@ async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homew
         // запроса (он уже собран в handoff выше), а ради своих оценок: они
         // ложатся в result_meta хода
         try {
-            return await runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, profile }, send, async (ctx) => {
+            return await runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, profile, resume }, send, async (ctx) => {
                 session = ctx.session;
                 // весь текст, который уходит в CLI, а не только вопрос человека
                 ctx.noteInput(text);
@@ -301,6 +307,8 @@ async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homew
         resolveTarget,
         version: (target) => cli(target, ['--version'], { timeoutMs: DETECT_TIMEOUT_MS }).then(parseVersion),
         models: fetchModels,
+        setModels: (models) => { modelsList = models; },
+        getModels: () => modelsList || [],
         activate: (target) => { activeTarget = target; },
         connected: () => Boolean(activeTarget),
         ask,

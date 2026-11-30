@@ -49,6 +49,7 @@ function createRoutes({ agents, cooldowns, turnJudgment, runs }) {
             const version = await adapter.version(target);
             const models = adapter.models ? await adapter.models(target) : undefined;
             adapter.activate(target);
+            adapter.setModels(models || []);
             // подключение снова есть — забытая поломка этого агента больше не
             // повод его не звать (SYSTEM/core/agent-cooldown.js, DOCS/decisions/071)
             cooldowns.forget(agent);
@@ -123,8 +124,8 @@ function createRoutes({ agents, cooldowns, turnJudgment, runs }) {
                 body.skill = skill;
                 body.homework = homework;
                 const result = await ask(body.agent, body, emit);
-                if (result.fallback) {
-                    emit({ type: 'notice', notice: 'provider-fallback', from: body.agent, to: result.fallback });
+                if (result.fallbackModel) {
+                    emit({ type: 'notice', notice: 'model-fallback', from: body.agent, fromModel: result.fallbackFrom, toModel: result.fallbackModel });
                 }
             } catch (err) {
                 emit({ type: 'error', error: err.message });

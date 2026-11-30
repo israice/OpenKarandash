@@ -24,6 +24,15 @@ const cooldown = require('./cooldown.js');
 const outsideBrowser = require('./outside-browser.js');
 const registry = require('./run-registry.js');
 const { processAlive } = require('./spawn.js');
+const { isDailyLimit } = require('./daily-limit.js');
+
+// Модель считается бесплатной, если в конце имени есть суффикс :free / -free / /free
+// (так OpenRouter помечает бесплатные модели). Fallback при лимите берёт только
+// такие модели — плату за чужой счёт не списываем.
+const isFreeModel = (model) => {
+    const name = (String(model || '').split('/').pop() || '').trim();
+    return /(:free|-free|\/free)$/i.test(name);
+};
 
 const DEFAULT_AGENT = 'pi';
 
@@ -93,27 +102,78 @@ function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, ru
     // звали. Разбором причины занимается run-turn сам, здесь она нужна только
     // для памяти о недоступных
     async function ask(name, params, onEvent) {
-        const fallback = params && params.fallbackAgent ? String(params.fallbackAgent) : null;
         let failure = null;
         let started = false;
-        await byName(name).ask(params, (event) => {
-            if (event.type === 'session') started = true;
-            if (event.type === 'error') failure = event.error;
-            onEvent(event);
-        });
+        const triedModels = new Set();
+
+        // Один запуск хода с заданной моделью. resume=true не пишет вопрос
+        // человека во второй раз — runTurn берёт последний вопрос из базы
+        // (DOCS/decisions/097).
+        const tryModel = async (model, resume) => {
+            triedModels.add(model);
+            const attempt = { ...params, model, resume };
+            await byName(name).ask(attempt, (event) => {
+                if (event.type === 'session') started = true;
+                if (event.type === 'error') failure = event.error;
+                onEvent(event);
+            });
+            return failure;
+        };
+
+        // Первый ход с моделью, которую выбрал человек
+        await tryModel(params.model, false);
+
         if (!failure) return { failure: null, started: true };
-        const known = turnJudgment && typeof turnJudgment.knownFailure === 'function'
-            ? turnJudgment.knownFailure(failure)
-            : null;
-        cooldowns.record(name, null, known?.reason);
-        // Fallback продолжения сессии другим провайдером: сессия не умирает при
-        // отказе исполнителя — путь к другому провайдеру сообщается явно.
-        // Повтор хода не делаем автоматически (DOCS/decisions/097: кто звать —
-        // решает человек; автоповтор рискует записать вопрос человека дважды).
+
+        // Не дневной лимит — ошибка не провайдера, fallback не применяем
+        if (!isDailyLimit(failure)) {
+            const known = turnJudgment && typeof turnJudgment.knownFailure === 'function'
+                ? turnJudgment.knownFailure(failure)
+                : null;
+            cooldowns.record(name, null, known?.reason);
+            return { failure, started, fallbackModel: null, fallbackFrom: null };
+        }
+
+        // Дневной лимит модели: пробуем следующую бесплатную модель того же CLI.
+        // Культ в другом CLI не переключаем — человек выбрал этого исполнителя,
+        // и только модель меняется на_free из его каталога. Каталог заполняется
+        // при подключении CLI (adapter.setModels в agent-routes.js).
+        const models = byName(name).getModels() || [];
+        const freeModels = models.filter((m) => isFreeModel(m));
+        const currentModel = params.model;
+        cooldowns.record(name, currentModel, 'limit'); // исчерпанная модель в кулдаун до конца суток
+
+        const currentIndex = freeModels.indexOf(currentModel);
+        const startIndex = currentIndex >= 0 ? currentIndex + 1 : 0;
+
+        for (let i = startIndex; i < freeModels.length; i++) {
+            const nextModel = freeModels[i];
+            if (triedModels.has(nextModel)) continue;
+
+            failure = null;
+            await tryModel(nextModel, true); // resume — вопрос не пишется повторно
+
+            if (!failure) {
+                return {
+                    failure: null,
+                    started: true,
+                    fallbackModel: nextModel,
+                    fallbackFrom: currentModel,
+                };
+            }
+
+            // Эта модель тоже в лимите — в кулдаун и пробуем следующую
+            if (isDailyLimit(failure)) {
+                cooldowns.record(name, nextModel, 'limit');
+            }
+        }
+
+        // Все бесплатные модели того же CLI исчерпаны
         return {
             failure,
             started,
-            fallback: fallback && fallback !== name && !cooldowns.cooled(fallback) ? fallback : null,
+            fallbackModel: null,
+            fallbackFrom: currentModel,
         };
     }
 
