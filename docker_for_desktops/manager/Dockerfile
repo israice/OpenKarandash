@@ -68,4 +68,4 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=4 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).status==200 else 1)"
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["python", "-m", "app.main"]
+CMD ["python", "-m", "app.app"]
