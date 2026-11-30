@@ -15,7 +15,9 @@
     align-items: stretch;
     justify-content: flex-start;
     height: var(--page-height);
-    padding: 72px 16px 16px;
+    /* слева отступ под левую рейку (.topbar, base.css, --rail-width); бывший
+       верхний отступ под топбар больше не нужен — рейка стоит сбоку, а не сверху */
+    padding: 16px 16px 16px var(--rail-width);
 }
 
 /* строка отбора над лентой: поиск и три выпадающих списка. В топбаре ей места

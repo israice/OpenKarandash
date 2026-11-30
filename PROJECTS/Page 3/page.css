@@ -6,12 +6,12 @@
    совпадают с остальным интерфейсом, а своих правил на кнопку здесь нет */
 .providers {
     display: block;
-    /* .topbar — position: fixed на --topbar-height, поэтому страница обязана
+    /* .topbar — position: fixed слева на --rail-width, поэтому страница обязана
        сама отступить под неё (как .view в base.css и страница Feed в
-       PROJECTS/Feed/page.css), иначе заголовок и список уезжают под панель */
+       PROJECTS/Feed/page.css), иначе заголовок и список уезжают под рейку */
     min-height: var(--page-height);
     overflow-y: auto;
-    padding: calc(var(--topbar-height) + 24px) 24px 24px;
+    padding: 24px 24px 24px var(--rail-width);
 }
 
 .providers__section {

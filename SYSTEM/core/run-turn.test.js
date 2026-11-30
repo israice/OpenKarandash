@@ -7,11 +7,11 @@ const { create } = require('./run-turn-core.js');
 // важно не то, какие строки базы прочёркивает обвязка, а что она НЕ делает
 // (второй раз не пишет вопрос) и что дописывает в ту же строку ответа.
 function harness({ lastUser = null, lastAssistant = null, cliSession = null } = {}) {
-    const calls = { exchanges: [], finished: [], modes: [], judged: [] };
+    const calls = { exchanges: [], finished: [], modes: [], judged: [], cliSessions: [] };
     const deps = {
         startExchange: (session, question) => { calls.exchanges.push({ session, question }); return 7; },
         setMessageMode: { run: (mode, session, position) => calls.modes.push({ mode, session, position }) },
-        setCliSession: { run: () => {} },
+        setCliSession: { run: (...args) => calls.cliSessions.push(args) },
         getCliSession: { get: () => (cliSession ? { id: cliSession } : undefined) },
         finishExchange: (session, answer, meta) => { calls.finished.push({ session, answer, meta }); return 9; },
         originOfTarget: (target) => ({ source: 'provider', provider: target }),
@@ -57,6 +57,17 @@ test('обычный ход записывает вопрос человека',
     assert.equal(calls.exchanges.length, 1);
     assert.equal(calls.exchanges[0].question, 'the question');
     assert.equal(calls.modes.length, 1);
+});
+
+test('начало хода запоминает id сессии CLI для продолжения', async () => {
+    const { deps, calls } = harness();
+    const runTurn = create(deps);
+    const events = [];
+    await runTurn({ target: { id: 'opencode-local' }, prompt: 'the question', sessionId: 's1' }, (event) => events.push(event), async (ctx) => {
+        ctx.begin('cli-42');
+    });
+    assert.deepEqual(calls.cliSessions, [['s1', 'opencode-local', 'cli-42']]);
+    assert.equal(events.some((event) => event.type === 'error'), false);
 });
 
 test('подхваченный ход не пишет вопрос второй раз и дописывает ту же строку ответа', async () => {

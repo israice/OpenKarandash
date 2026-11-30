@@ -5,7 +5,7 @@
 .view--board {
     display: block;
     height: var(--page-height);
-    padding: var(--topbar-height) 0 0;
+    /* слева отступ под рейку задаёт .view (base.css) */
     overflow: hidden;
 }
 

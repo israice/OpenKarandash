@@ -73,13 +73,17 @@
         dragButton = null;
     }
 
-    // переставляем перетаскиваемую кнопку относительно соседей по позиции курсора
-    function updateDrag(clientX) {
+    // переставляем перетаскиваемую кнопку относительно соседей по позиции курсора;
+    // в рейке группы вертикальные, поэтому там смотрим по Y, а не по X
+    function updateDrag(e) {
         if (!dragButton || !activeGroup) return;
+        const vertical = getComputedStyle(activeGroup).flexDirection.startsWith('column');
+        const pos = vertical ? e.clientY : e.clientX;
         for (const sib of activeGroup.children) {
             if (sib === dragButton) continue;
             const rect = sib.getBoundingClientRect();
-            if (clientX < rect.left + rect.width / 2) {
+            const edge = vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
+            if (pos < edge) {
                 if (sib.previousElementSibling !== dragButton) activeGroup.insertBefore(dragButton, sib);
                 return;
             }
@@ -114,7 +118,7 @@
         }
         if (dragButton) {
             e.preventDefault();
-            updateDrag(e.clientX);
+            updateDrag(e);
         }
     });
 

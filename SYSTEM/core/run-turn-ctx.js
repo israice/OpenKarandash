@@ -8,7 +8,7 @@
 function createCtx(deps, shell) {
     const {
         recordThinking, recordNotice, setMessageText, appendRaw, clip,
-        setMessageInputSent, getCliSession, runs,
+        setMessageInputSent, setCliSession, runs,
     } = deps;
     const { send } = shell;
 
@@ -88,7 +88,7 @@ function createCtx(deps, shell) {
     shell.begin = function begin(cliSessionId) {
         if (!cliSessionId) return;
         shell.cliSessionId = cliSessionId;
-        getCliSession.run(shell.session, shell.target.id, cliSessionId);
+        setCliSession.run(shell.session, shell.target.id, cliSessionId);
     };
 
     return shell;

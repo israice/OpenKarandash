@@ -35,7 +35,7 @@
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    padding: var(--topbar-height) 0 0;
+    padding: 0;
     min-width: 0;
 }
 
