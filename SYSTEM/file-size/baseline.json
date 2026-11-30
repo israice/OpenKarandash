@@ -1,6 +1,5 @@
 {
   "docker_for_desktops/manager/app/main.py": 1357,
-  "AGENTS.override.md": 1154,
   "docker_for_desktops/tests/test_acceptance.py": 949,
   "docker_for_desktops/README.md": 830,
   "docker_for_desktops/manager/app/docker_ctl.py": 773,
