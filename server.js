@@ -173,7 +173,7 @@ const handoff = require('./SYSTEM/core/handoff.js').create({
     planPreamble: () => bridge.planPreamble(),
 });
 
-const runTurn = require('./SYSTEM/core/run-turn.js').create({
+const runTurn = require('./SYSTEM/core/run-turn-core.js').create({
     startExchange,
     setMessageMode,
     // без этой функции runTurn нечем записать, что реально ушло модели: ctx.noteInput

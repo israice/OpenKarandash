@@ -7,6 +7,5 @@
   "docker_for_desktops/manager/app/service.py": 612,
   "PROJECTS/Flow/flow.eta": 601,
   "DOCS/decisions/092-домашняя-работа-едет-в-запрос-сама.md": 593,
-  "docker_for_desktops/tests/test_novnc_stream.py": 461,
-  "SYSTEM/core/run-turn.js": 440
+  "docker_for_desktops/tests/test_novnc_stream.py": 461
 }
