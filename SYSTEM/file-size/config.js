@@ -8,6 +8,8 @@ const MAX_LINES = 400;
 const SKIP = new Set([
     'node_modules', 'DATA', '.git', '.venv', 'hf-cache', 'vendor', '.kilo',
     'json-render', 'json-renderer', 'package-lock.json',
+    // отчёты агента обслуживания — рантайм-артефакт, не исходный код
+    'orchestrator',
 ]);
 
 module.exports = { MAX_LINES, SKIP };
