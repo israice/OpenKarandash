@@ -32,3 +32,4 @@ v0.0.214 - ход CLI переживает перезапуск сервера (
 v0.0.215 - передача сторожа не оставляет проект лежать, а подхват хода не теряет ответ (PR #16)
 v0.0.216 - Refactor: split long files into modules (≤400 lines) (PR #20)
 v0.0.217 - Refactor: split run-turn.js into modules (≤400 lines) (PR #22)
+v0.0.218 - Refactor: split AGENTS.override.md into modules (≤400 lines) (PR #24)
