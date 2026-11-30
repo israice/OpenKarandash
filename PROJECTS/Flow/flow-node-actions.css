@@ -1,0 +1,262 @@
+/* Вкладка Flow: действия на ноде — плюс-кнопки, вопросы, подвал, селекты управления.
+   Вынесено из flow.css (разделение по компонентам, правило 022 — ≤400 строк на файл). */
+
+/* плюс у нижнего края ноды — добавляет новый дочерний узел вниз */
+.flow-node__add-bottom {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 50%);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid #6ea8fe;
+    background: #1c1f26;
+    color: #6ea8fe;
+    font-size: 15px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 3;
+}
+
+.flow-node__add-bottom:hover {
+    background: #6ea8fe;
+    color: #16181c;
+}
+
+/* плюс у правого края ноды — добавляет новый дочерний узел вправо */
+.flow-node__add-right {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translate(50%, -50%);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid #6ea8fe;
+    background: #1c1f26;
+    color: #6ea8fe;
+    font-size: 15px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 3;
+}
+
+.flow-node__add-right:hover {
+    background: #6ea8fe;
+    color: #16181c;
+}
+
+/* группа вопросов под телом ноды — отделена пунктиром, каждый вопрос —
+   своё резиновое (растущее вместе с текстом) поле, плюс кнопка добавить ещё */
+.flow-node__questions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 16px 14px;
+    padding-top: 12px;
+    border-top: 1px dashed #2e3138;
+}
+
+.flow-node__questions[hidden] {
+    display: none;
+}
+
+.flow-node__question {
+    position: relative;
+    padding: 6px 8px 6px 26px;
+    border: 1px dashed #3a3e46;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: #d7d9dd;
+}
+
+/* ручка drag-n-drop для смены порядка вопросов — настоящий элемент (не ::after),
+   чтобы её можно было выделить кнопкой Karandash наравне с остальным интерфейсом */
+.flow-node__question-handle {
+    position: absolute;
+    top: 50%;
+    left: 6px;
+    transform: translateY(-50%);
+    color: #7c818b;
+    cursor: grab;
+}
+
+.flow-node__question-text {
+    display: block;
+    cursor: text;
+    outline: none;
+}
+
+.flow-node__question-text:empty::before {
+    content: attr(data-placeholder);
+    color: #7c818b;
+}
+
+.flow-node__question-text:focus {
+    outline: none;
+}
+
+.flow-node__question:focus-within {
+    border-color: #6ea8fe;
+}
+
+/* режим перетаскивания вопросов — та же анимация toolbar-shake, но в 60 раз слабее */
+@keyframes flow-question-shake {
+    0%, 100% { transform: rotate(-0.5deg); }
+    50% { transform: rotate(0.5deg); }
+}
+
+.flow-node__questions--reorder .flow-node__question {
+    animation: flow-question-shake 0.16s ease-in-out infinite;
+    user-select: none;
+}
+
+.flow-node__questions--reorder .flow-node__question--dragging {
+    animation: none;
+    cursor: grabbing;
+    opacity: 0.85;
+    position: relative;
+    z-index: 5;
+}
+
+.flow-node__questions-add {
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 26px;
+    padding: 0;
+    border: 1px dashed #3a3e46;
+    border-radius: 4px;
+    background: transparent;
+    color: #6ea8fe;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.flow-node__questions-add:hover {
+    background: #2b4d78;
+    color: #f2f2f4;
+    border-color: #6ea8fe;
+}
+
+.flow-node__footer {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    border-top: 1px solid #2e3138;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.flow-node__badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    margin-left: auto;
+    gap: 6px;
+    margin-left: auto;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #22252b;
+    font-size: 0.68rem;
+    color: #9a9ea6;
+}
+
+.flow-node__badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #6ea8fe;
+}
+
+/* группа селектов провайдер/модель/effort — пилюли вместо серых select впритык;
+   ширина ноды фиксирована (250px), поэтому строка резиновая: контролы переносятся
+   на вторую строку, если не помещаются, вместо того чтобы схлопываться в нечитаемые полоски */
+.flow-node__footer--controls {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 12px;
+}
+
+.flow-node__footer--controls .flow-node__control {
+    flex: 1 1 64px;
+    min-width: 64px;
+    padding: 4px 10px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: #22252b;
+    font-size: 0.68rem;
+    color: #9a9ea6;
+    text-align: center;
+    text-align-last: center;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.flow-node__footer--controls .flow-node__control:hover {
+    background: #2a2d34;
+    color: #f2f2f4;
+}
+
+.flow-node__footer--controls .flow-node__control:focus-visible {
+    outline: none;
+    border-color: #6ea8fe;
+    color: #f2f2f4;
+}
+
+/* toggle «Context» — 30% строки типа узла, остальное — select. Стиль переключателя в духе uiverse.io */
+.flow-node__footer--controls .flow-node__context-toggle {
+    flex: 0 0 30%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border-color: transparent;
+    cursor: pointer;
+}
+
+.flow-node__context-toggle-track {
+    position: relative;
+    width: 34px;
+    height: 14px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.18);
+    transition: background 0.2s ease;
+}
+
+.flow-node__context-toggle-thumb {
+    position: absolute;
+    top: -3px;
+    left: -2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    color: #22252b;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.flow-node__context-toggle[aria-pressed="true"] .flow-node__context-toggle-track {
+    background: rgba(110, 168, 254, 0.55);
+}
+
+.flow-node__context-toggle[aria-pressed="true"] .flow-node__context-toggle-thumb {
+    background: #6ea8fe;
+    transform: translateX(16px);
+}

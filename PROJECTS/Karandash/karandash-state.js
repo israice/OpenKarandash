@@ -1,0 +1,20 @@
+// Общее изменяемое состояние режима Karandash: делится между UI и логикой.
+export const state = {
+    karandashMode: false,
+    picked: null,
+    cursorX: -1,
+    cursorY: -1,
+    rafId: null,
+    hoverBase: null,
+    hovered: null,
+    hoverDepth: 0,
+    frame: null,
+    popover: null,
+    field: null,
+    commentSave: null,
+    commentCancel: null,
+    popoverTarget: null,
+    karandashButton: null,
+    commentMode: null,
+    commentModeOptions: [],
+};
