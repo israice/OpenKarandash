@@ -9,8 +9,8 @@
 // Запуск:  node SYSTEM/orchestrator.js [--root <папка>]
 // Выход: 0 — всё чисто, 1 — есть проблемы, смотри отчёт SYSTEM/orchestrator/last-run.json
 //
-// Каждые 2 часа (внешнее расписание, т. к. automation.create недоступен в оболочке):
-//   0 */2 * * * cd "C:\0_PROJECTS\projects-factory\MY_REPOS\OpenKarandash" && node SYSTEM/orchestrator.js
+// Каждый час (внешнее расписание, т. к. automation.create недоступен в оболочке):
+//   0 * * * * cd "C:\0_PROJECTS\projects-factory\MY_REPOS\OpenKarandash" && node SYSTEM/orchestrator.js
 const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
