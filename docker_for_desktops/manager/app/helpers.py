@@ -10,13 +10,15 @@ import re
 import socket
 from typing import Any
 from urllib.parse import quote
+from pathlib import Path
 
 from fastapi import HTTPException, Request
 
 from . import auth
 from .config import Config
 from .docker_ctl import DockerControl, SESSION_HOME
-from .store import Session, SessionNotFound
+from .service import SessionNotFound
+from .store import Session
 
 log = logging.getLogger("manager")
 

@@ -805,8 +805,13 @@ manager/
   Dockerfile.dockerignore        контекст сборки менеджера
   requirements.txt
   app/
-    main.py                      FastAPI: API, /s/, /ws/, healthcheck
-    auth.py                      автологин, HTTP Basic, владение сессиями, WS-апгрейд
+    app.py          FastAPI приложение: build_app(), точка входа
+    api.py          /api/... REST-маршруты
+    ui.py           /s/, /ws/, /novnc UI-маршруты
+    html.py         HTML-шаблоны страниц
+    novnc_js.py     noVNC бутстрап и буфер обмена (встроенный JS)
+    helpers.py      общие хелперы (principal, URL, файлы сессий)
+    auth.py         автологин, HTTP Basic, владение сессиями, WS-апгрейд
     service.py                   жизненный цикл сессии
     docker_ctl.py                узкий слой над Docker API
     scheduler.py                 admission control и очередь

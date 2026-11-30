@@ -13,8 +13,7 @@
 // самого себя. Воркер обслуживает запросы. Граница проходит через `return`.
 // Всё, что нужно только воркеру, подключается после неё: воркеры делят порт
 // через кластер, поэтому базу и сокет открывает каждый воркер сам.
-const cluster = require('cluster');
-const os = require('os');
+const { runMaster } = require('./SYSTEM/core/cluster-master.js');
 const env = require('./SYSTEM/core/env.js');
 const serverLock = require('./SYSTEM/core/server-lock.js');
 const turnJudgment = require('./SYSTEM/core/turn-judgment.js');
@@ -34,97 +33,12 @@ const PORT = Number(process.env.PORT) || 3001;
 const LIVE_RELOAD = process.env.NO_RELOAD !== '1';
 const POLL_MS = 400; // как часто сверяем время изменения файлов
 
-// ---------- мастер-процесс (кластер) ----------
-//
-// При LIVE_RELOAD мастер не обслуживает запросы — только форкает воркеры,
-// следит за серверными файлами и приправляет воркеры без остановки самого себя.
-// Браузер через EventSource соединяется с мастером, поэтому соединение не рвётся
-// при замене воркеров. Момент замены выбирает мастер: новые воркеры форкаются
-// первыми, старые отключаются (перестают принимать новые соединения) и уходят
-// после завершения текущих запросов (DOCS/decisions/020).
-if (LIVE_RELOAD && cluster.isMaster) {
-    // pid мастера записывается в окружение воркеры получат его при форке:
-    // по замку остановка находит всё дерево процессов.
-    process.env.SERVER_WATCHDOG_PID = String(process.pid);
-    const workers = new Map();      // pid → worker
-    let stopping = false;           // идёт остановка: новые воркеры не форкаются
-    let restarting = false;         // замена воркеров запрошена
-
-    function spawnWorker() {
-        const worker = cluster.fork();
-        workers.set(worker.process.pid, worker);
-        worker.on('exit', (code, signal) => {
-            workers.delete(worker.process.pid);
-            if (stopping) return;
-            if (code !== 0 && !restarting) {
-                console.error(`worker ${worker.process.pid} died (code ${code}) — restarting`);
-                spawnWorker();
-            }
-        });
-        return worker;
-    }
-
-    // Один воркёр: SQLite не поддерживает параллельную запись из нескольких
-// процессов, поэтому не форкаем лишние воркеры. Мастер всё равно заменяет
-// воркёр без остановки самого себя — соединения с браузером не рвутся.
-    spawnWorker();
-
-    // Замена всех воркеров без остановки мастера: новыеフォкруются первыми,
-    // старые отключаются (перестают принимать соединения) и уходят после дренажа.
-    function replaceWorkers() {
-        if (restarting) return;
-        restarting = true;
-        const oldWorkers = [...workers.values()];
-        const newWorkers = oldWorkers.map(() => spawnWorker());
-        // Даём новым воркерам время подняться, потом отключаем старые
-        setTimeout(() => {
-            for (const w of oldWorkers) w.disconnect();
-            restarting = false;
-        }, 1000).unref();
-    }
-
-    // Опрос времени изменения серверных файлов (та же логика, что в watchdog).
-    const fs = require('fs');
-    const path = require('path');
-    const serverModules = (dir) => {
-        try {
-            return fs.readdirSync(dir).filter((f) => f.endsWith('-server.js')).map((f) => path.join(dir, f));
-        } catch { return []; }
-    };
-    const watchedFiles = () => {
-        try {
-            return [
-                __filename,
-                ...fs.readdirSync(path.join(ROOT, 'PROJECTS')).flatMap((name) => serverModules(path.join(ROOT, 'PROJECTS', name))),
-                ...serverModules(path.join(ROOT, 'SYSTEM')),
-                ...fs.readdirSync(path.join(ROOT, 'SYSTEM/core')).map((f) => path.join(ROOT, 'SYSTEM/core', f)),
-                ...fs.readdirSync(path.join(ROOT, 'SYSTEM/cli')).map((f) => path.join(ROOT, 'SYSTEM/cli', f)),
-            ];
-        } catch { return [__filename]; }
-    };
-    const latestMtime = (files) => files.reduce((max, file) => {
-        try { return Math.max(max, fs.statSync(file).mtimeMs); } catch { return max; }
-    }, 0);
-    let mtime = latestMtime(watchedFiles());
-
-    setInterval(() => {
-        if (stopping || restarting) return;
-        const current = latestMtime(watchedFiles());
-        if (current === mtime) return;
-        mtime = current;
-        console.log('server file changed — replacing workers without stopping the master...');
-        replaceWorkers();
-    }, POLL_MS).unref();
-
-    // Остановка мастера: отключаем всех воркеров и выходим
-    const shutdown = (why) => {
-        logExit(`master got ${why}`);
-        stopping = true;
-        for (const w of workers.values()) w.disconnect();
-        setTimeout(() => process.exit(0), 10000).unref();
-    };
-    for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => shutdown(signal));
-
+// Мастер-процесс кластера: форкает воркеры, следит за серверными файлами и
+// заменяет воркеры без остановки самого себя. Порт и EventSource-соединение
+// с браузером остаются живыми при замене воркеров — изменения вступают в силу
+// без отключения сервера (DOCS/decisions/020).
+if (LIVE_RELOAD) {
+    runMaster({ serverFile: __filename, pollMs: POLL_MS, logExit });
     return; // код ниже выполняется только в воркере
 }
 
