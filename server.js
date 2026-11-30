@@ -13,6 +13,7 @@
 // самого себя. Воркер обслуживает запросы. Граница проходит через `return`.
 // Всё, что нужно только воркеру, подключается после неё: воркеры делят порт
 // через кластер, поэтому базу и сокет открывает каждый воркер сам.
+const cluster = require('cluster');
 const { runMaster } = require('./SYSTEM/core/cluster-master.js');
 const env = require('./SYSTEM/core/env.js');
 const serverLock = require('./SYSTEM/core/server-lock.js');
@@ -37,7 +38,11 @@ const POLL_MS = 400; // как часто сверяем время измене
 // заменяет воркеры без остановки самого себя. Порт и EventSource-соединение
 // с браузером остаются живыми при замене воркеров — изменения вступают в силу
 // без отключения сервера (DOCS/decisions/020).
-if (LIVE_RELOAD) {
+// Только_master_ ведёт сторож и форкает воркеры; воркер сразу переходит к
+// обслуживанию запросов. Без этой границы воркер тоже вызвал бы runMaster и
+// cluster.fork() в дочернем процессе не определен (Windows) — сервер падал
+// в бесконечный цикл «воркер умер — перезапуск» (SYSTEM/core/cluster-master.js).
+if (LIVE_RELOAD && cluster.isPrimary) {
     runMaster({ serverFile: __filename, pollMs: POLL_MS, logExit });
     return; // код ниже выполняется только в воркере
 }

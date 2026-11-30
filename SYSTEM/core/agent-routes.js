@@ -122,7 +122,10 @@ function createRoutes({ agents, cooldowns, turnJudgment, runs }) {
                 body.hints = hints;
                 body.skill = skill;
                 body.homework = homework;
-                await ask(body.agent, body, emit);
+                const result = await ask(body.agent, body, emit);
+                if (result.fallback) {
+                    emit({ type: 'notice', notice: 'provider-fallback', from: body.agent, to: result.fallback });
+                }
             } catch (err) {
                 emit({ type: 'error', error: err.message });
             }

@@ -24,6 +24,9 @@ claude-bridge/__pycache__/
 
 *.db
 
+# отчёт агента обслуживания (runtime-артефакт, не коммитится)
+/SYSTEM/orchestrator/
+
 # то, что pi заводит в папке профиля работника сам (ключи и его сессии)
 /PROJECTS/Flow/profiles/*/auth.json
 /PROJECTS/Flow/profiles/*/sessions/

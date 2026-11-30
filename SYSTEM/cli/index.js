@@ -93,6 +93,7 @@ function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, ru
     // звали. Разбором причины занимается run-turn сам, здесь она нужна только
     // для памяти о недоступных
     async function ask(name, params, onEvent) {
+        const fallback = params && params.fallbackAgent ? String(params.fallbackAgent) : null;
         let failure = null;
         let started = false;
         await byName(name).ask(params, (event) => {
@@ -100,14 +101,20 @@ function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, ru
             if (event.type === 'error') failure = event.error;
             onEvent(event);
         });
-        if (failure) {
-            const known = turnJudgment && typeof turnJudgment.knownFailure === 'function'
-                ? turnJudgment.knownFailure(failure)
-                : null;
-            cooldowns.record(name, null, known?.reason);
-            return { failure, started };
-        }
-        return { failure: null, started: true };
+        if (!failure) return { failure: null, started: true };
+        const known = turnJudgment && typeof turnJudgment.knownFailure === 'function'
+            ? turnJudgment.knownFailure(failure)
+            : null;
+        cooldowns.record(name, null, known?.reason);
+        // Fallback продолжения сессии другим провайдером: сессия не умирает при
+        // отказе исполнителя — путь к другому провайдеру сообщается явно.
+        // Повтор хода не делаем автоматически (DOCS/decisions/097: кто звать —
+        // решает человек; автоповтор рискует записать вопрос человека дважды).
+        return {
+            failure,
+            started,
+            fallback: fallback && fallback !== name && !cooldowns.cooled(fallback) ? fallback : null,
+        };
     }
 
     // ход, начатый не из браузера: ответ человека в Telegram продолжает ту же
