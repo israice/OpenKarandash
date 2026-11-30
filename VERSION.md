@@ -33,3 +33,4 @@ v0.0.215 - передача сторожа не оставляет проект 
 v0.0.216 - Refactor: split long files into modules (≤400 lines) (PR #20)
 v0.0.217 - Refactor: split run-turn.js into modules (≤400 lines) (PR #22)
 v0.0.218 - Refactor: split AGENTS.override.md into modules (≤400 lines) (PR #24)
+v0.0.228 - ошибка «column index out of range» от CLI pilocal теперь известная поломка: понятная причина для человека вместо сырокода, пара (CLI, модель) уходит в кулдаун (DOCS/decisions/065)

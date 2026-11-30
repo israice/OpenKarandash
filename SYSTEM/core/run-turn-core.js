@@ -20,6 +20,7 @@ function create(deps) {
 
     const { createCtx } = require('./run-turn-ctx.js');
     const { runClose } = require('./run-turn-close.js');
+    const { knownFailure } = require('./failure-judgment.js');
 
     return async function runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, profile, resume }, send, drive) {
         const run = { sessionId: sessionId || null, child: null, target, startedAt: Date.now() };
@@ -99,8 +100,10 @@ function create(deps) {
             }
             ctx.emit({ type: 'done', text: ctx.answer });
         } catch (err) {
-            ctx.errorText = ctx.errorText || err.message;
-            ctx.emit({ type: 'error', error: err.message });
+            const known = knownFailure(err.message);
+            const errorText = known ? known.reason : err.message;
+            ctx.errorText = ctx.errorText || errorText;
+            ctx.emit({ type: 'error', error: errorText });
         } finally {
             // запись в базу и письмо — под общей защитой, снятие хода — после
             // них и безусловно (DOCS/decisions/085)
