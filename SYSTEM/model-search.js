@@ -65,7 +65,6 @@ function renderOptions() {
         item.setAttribute('aria-selected', String(option.value === activeSelect.value));
         item.setAttribute('aria-disabled', String(option.disabled));
         item.tabIndex = -1;
-        if (option.dataset.free) item.dataset.free = option.dataset.free;
         item.addEventListener('pointerdown', (event) => event.preventDefault());
         item.addEventListener('pointermove', () => {
             activeIndex = index;

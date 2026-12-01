@@ -217,17 +217,6 @@ const fillLevelWithAdd = (select, values, emptyLabel, wanted, label) =>
             || modelPath(cliId, selects.gateway.value, asked.provider || remembered.provider,
                 asked.model || remembered.model, models);
         fillLevel(selects.model, inPath, '—', wantedPath, modelLabel);
-        // Помечаем модели с free-суффиксом для индикации в выпадающем меню
-        // Используем отдельный атрибут data-free, чтобы не конфликтовать с
-        // data-mark от markCliLevel (который заменяет атрибут, а не накапливает)
-        for (const option of selects.model.options) {
-            const val = option.value;
-            if (isFreeModel(val)) {
-                option.setAttribute('data-free', 'true');
-            } else {
-                option.removeAttribute('data-free');
-            }
-        }
         // Шлюз, который человек поставил, в списке нового CLI может не
         // оказаться: переключил CLI — а у него своего шлюза с таким именем нет.
         // Раньше такое значение возвращалось в уровень пунктом, и строка
@@ -370,13 +359,6 @@ export function applyModelChoice(cliId, model, sourceRow, effort) {
 export function publishModelChoice() {
     for (const listener of [...modelChoiceListeners]) listener({ cliId: null, model: null, sourceRow: null });
 }
-
-// Проверяем, имеет ли модель суффикс «free» (у Free-версий на OpenRouter):
-//   :free, -free, /free  — в конце имени модели
-const isFreeModel = (model) => {
-    const name = (String(model || '').split('/').pop() || '').trim();
-    return /(:free|-free|\/free)$/i.test(name);
-};
 
 // Разведка машины ответила (SYSTEM/cli-scan.js) — обновить вид пунктов CLI на
 // уже нарисованных уровнях. Строку не перерисовываем: она сбросила бы уровень на
