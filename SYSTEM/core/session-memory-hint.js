@@ -4,10 +4,13 @@
 //
 // Подбор по словам: у запроса и у заголовка прошлой сессии должны совпасть
 // два и более слова. Одно совпадение — это случайность («сессия» есть в
-// половине заголовков), а два слова уже говорят о предмете.
+// половине заголовков), а два слова уже говорят о предмете. Падежи сравниваются
+// по общему началу: «сессия»/«сессию» — одна тема, а общая приставка «пере» —
+// ещё нет. Для слова из четырёх букв достаточно совпадения целиком: файл/файла.
 const LIMIT = 3; // сколько прошлых сессий называем
 const MIN_MATCH = 2; // столько общих слов нужно, чтобы считать темой
 const MIN_WORD = 4; // короче — служебное: «для», «это», «не» есть в каждой просьбе
+const MIN_ROOT = 5; // общее начало длинного слова, которое переживает падеж
 
 // служебные слова: по ним совпадает всё, поэтому в счёт они не идут
 const STOP = new Set([
@@ -25,7 +28,7 @@ const STOP = new Set([
     'their', 'about', 'which', 'when', 'what', 'your', 'they', 'them', 'then', 'into',
 ]);
 
-// слова запроса: только длинные и не служебные
+// слова запроса и заголовка: только длинные и не служебные
 function wordsOf(text) {
     const out = new Set();
     for (const word of String(text || '').toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
@@ -33,6 +36,14 @@ function wordsOf(text) {
         out.add(word);
     }
     return out;
+}
+
+function sameWord(a, b) {
+    const shortest = Math.min(a.length, b.length);
+    let shared = 0;
+    while (shared < shortest && a[shared] === b[shared]) shared++;
+    return shared >= MIN_ROOT || (shared === MIN_WORD
+        && (shortest === MIN_WORD || (a.length === MIN_ROOT && b.length === MIN_ROOT)));
 }
 
 // память едет только в первый ход: дальше агент и так видит свою переписку,
@@ -59,8 +70,21 @@ function pickMemory({ request, sessionId, listSessions }) {
         if (session.id === sessionId) continue;
         const title = String(session.title || '').toLowerCase();
         if (!title || title === 'new session') continue;
+        const titleWords = wordsOf(title);
+        const matched = new Set();
+        const matchedTitles = new Set();
         let match = 0;
-        for (const word of words) if (title.includes(word)) match++;
+        for (const word of words) {
+            const root = word.slice(0, MIN_ROOT);
+            if (matched.has(root)) continue;
+            for (const titleWord of titleWords) {
+                if (matchedTitles.has(titleWord) || !sameWord(word, titleWord)) continue;
+                matched.add(root);
+                matchedTitles.add(titleWord);
+                match++;
+                break;
+            }
+        }
         if (match < MIN_MATCH) continue;
         found.push({ id: session.id, title: session.title, updatedAt: session.updatedAt, match });
     }

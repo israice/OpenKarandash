@@ -1,6 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable } = require('node:stream');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const memoryHint = require('./session-memory-hint.js');
 const { create } = require('./handoff.js');
@@ -26,6 +30,83 @@ test('память находит прошлую сессию по общим с
 
 test('память молчит, когда общих слов нет', () => {
     const memory = memoryHint.pickMemory({ request: 'переписать разбор протокола', sessionId: 'new-session', listSessions });
+    assert.equal(memory, null);
+});
+
+test('память узнаёт ту же тему, когда слова стоят в других падежах', () => {
+    const past = [{
+        id: 'old-cases',
+        title: 'как мы можем сделать так чтобы каждую сессию не пришлось заного ознокамливаться с проектом и как он устроен и где что находиться?',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+        messageCount: 4,
+    }];
+    const memory = memoryHint.pickMemory({
+        request: 'сделай так, чтобы каждая сессия не перезнакомилась с проектом заново',
+        sessionId: 'new-session',
+        listSessions: { all: () => past },
+    });
+    assert.ok(memory, 'та же просьба другими падежами не найдена');
+    assert.equal(memory.sessions[0].id, 'old-cases');
+});
+
+test('общие первые три буквы без второго совпадения темой не считаются', () => {
+    const past = [{
+        id: 'old-prefix',
+        title: 'морковь меняем цвета интерфейса',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+        messageCount: 4,
+    }];
+    const memory = memoryHint.pickMemory({
+        request: 'море стало цветным',
+        sessionId: 'new-session',
+        listSessions: { all: () => past },
+    });
+    assert.equal(memory, null);
+});
+
+test('общая приставка у разных слов не даёт ложного совпадения', () => {
+    const past = [{
+        id: 'old-prefix',
+        title: 'передать данные проекта',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+        messageCount: 4,
+    }];
+    const memory = memoryHint.pickMemory({
+        request: 'перезнакомиться с проектом заново',
+        sessionId: 'new-session',
+        listSessions: { all: () => past },
+    });
+    assert.equal(memory, null);
+});
+
+test('короткое слово узнаётся в другом падеже', () => {
+    const past = [{
+        id: 'old-short',
+        title: 'файлы проекта',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+        messageCount: 4,
+    }];
+    const memory = memoryHint.pickMemory({
+        request: 'файла проекта',
+        sessionId: 'new-session',
+        listSessions: { all: () => past },
+    });
+    assert.ok(memory, 'форма «файла» не сопоставлена с «файлы»');
+    assert.equal(memory.sessions[0].id, 'old-short');
+});
+
+test('одно слово в двух падежах не считается двумя совпадениями', () => {
+    const past = [{
+        id: 'old-one-word',
+        title: 'файлы проекта',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+        messageCount: 4,
+    }];
+    const memory = memoryHint.pickMemory({
+        request: 'файл файла',
+        sessionId: 'new-session',
+        listSessions: { all: () => past },
+    });
     assert.equal(memory, null);
 });
 
@@ -69,4 +150,46 @@ test('сервер кладёт память в тело хода', async () => 
     assert.ok(sent, 'ход не начат');
     assert.ok(sent.memory, 'память в теле хода нет');
     assert.equal(sent.memory.sessions[0].id, 'old-1');
+});
+
+test('команда из подсказки читает живую базу из рабочей ветки', () => {
+    const main = fs.mkdtempSync(path.join(os.tmpdir(), 'session-read-'));
+    const worktree = `${main}-agent`;
+    try {
+        fs.mkdirSync(path.join(main, 'TOOLS', 'sessions'), { recursive: true });
+        fs.copyFileSync(path.join(__dirname, '..', '..', 'TOOLS', 'sessions', 'read.mjs'),
+            path.join(main, 'TOOLS', 'sessions', 'read.mjs'));
+        fs.mkdirSync(path.join(main, 'DATA'));
+        const { DatabaseSync } = require('node:sqlite');
+        const db = new DatabaseSync(path.join(main, 'DATA', '.sessions.db'));
+        db.exec(`
+            CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, updated_at TEXT);
+            CREATE TABLE session_cli (session_id TEXT, target TEXT, cli_session_id TEXT);
+            CREATE TABLE messages (
+                session_id TEXT, position INTEGER, role TEXT, text TEXT,
+                tool_name TEXT, tool_input TEXT, model TEXT,
+                input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER,
+                cost_usd REAL, duration_ms INTEGER
+            );
+            INSERT INTO sessions VALUES ('old-1', 'прошлая тема', '2026-11-20T10:00:00.000Z');
+            INSERT INTO messages (session_id, position, role, text) VALUES ('old-1', 1, 'user', 'расскажи о прошлой теме');
+        `);
+        db.close();
+        const git = (...args) => spawnSync('git', args, { cwd: main, encoding: 'utf8' });
+        assert.equal(git('init', '-q').status, 0);
+        git('config', 'user.email', 'test@example.com');
+        git('config', 'user.name', 'Test');
+        assert.equal(git('add', 'TOOLS/sessions/read.mjs').status, 0);
+        assert.equal(git('commit', '-qm', 'init').status, 0);
+        assert.equal(git('worktree', 'add', '-q', '-b', 'agent', worktree).status, 0);
+
+        const run = spawnSync(process.execPath, [path.join(worktree, 'TOOLS', 'sessions', 'read.mjs'), 'old-1'],
+            { cwd: worktree, encoding: 'utf8' });
+        assert.equal(run.status, 0, run.stderr);
+        assert.match(run.stdout, /прошлая тема/);
+        assert.match(run.stdout, /расскажи о прошлой теме/);
+    } finally {
+        fs.rmSync(worktree, { recursive: true, force: true });
+        fs.rmSync(main, { recursive: true, force: true });
+    }
 });
