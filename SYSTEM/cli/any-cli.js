@@ -40,6 +40,7 @@
 // any-parse.js и turn-continuation.js; запуск процессов — в spawn.js и any-run.js.
 const { run } = require('./spawn.js');
 const registry = require('./run-registry.js');
+const modelPrices = require('../core/model-prices.js');
 const { piModels, opencodeModels, boxedModels } = require('./any-parse.js');
 const { create: createRun } = require('./any-run.js');
 const cliFamily = require('./any-family.js');
@@ -158,9 +159,20 @@ function create(deps, name) {
     // по строке на модель). Ответ приходит тем же путём, что и подключение, и
     // сохраняется у человека в каскаде выбора, поэтому пустой список (нет сети,
     // сломанный каталог) оставляет строку выбора на дефолте, а не ломает
-    // подключение
+    // подключение. Каталог приходит весь, платные модели в нём есть, — в
+    // список выбора попадают только бесплатные (DOCS/decisions/145)
     async function fetchModels(target) {
         const family = await familyOfTarget(target);
+        const listed = await listModelsOf(target, family);
+        // В каталоге остаются только бесплатные модели: платные в каскад
+        // выбора попадать не должны (DOCS/decisions/145). Фильтр один на все
+        // CLI — список моделей в приложение входит только отсюда
+        const keys = await modelPrices.loadFreeKeys();
+        return modelPrices.freeOnly(listed, keys);
+    }
+
+    // Каталог моделей, каким его отдал сам CLI
+    async function listModelsOf(target, family) {
         if (family === 'pi') {
             const table = await captureTarget(target, ['--list-models'], MODELS_TIMEOUT_MS);
             return piModels(table).length ? piModels(table) : boxedModels(await captureTarget(target, ['models', 'list'], MODELS_TIMEOUT_MS));

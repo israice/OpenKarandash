@@ -26,14 +26,6 @@ const registry = require('./run-registry.js');
 const { processAlive } = require('./spawn.js');
 const { isDailyLimit } = require('./daily-limit.js');
 
-// Модель считается бесплатной, если в конце имени есть суффикс :free / -free / /free
-// (так OpenRouter помечает бесплатные модели). Fallback при лимите берёт только
-// такие модели — плату за чужой счёт не списываем.
-const isFreeModel = (model) => {
-    const name = (String(model || '').split('/').pop() || '').trim();
-    return /(:free|-free|\/free)$/i.test(name);
-};
-
 const DEFAULT_AGENT = 'pi';
 
 // Слаг CLI → его имя, наполняется созданием коннектора. Живёт на уровне модуля
@@ -137,17 +129,17 @@ function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, ru
         // Дневной лимит модели: пробуем следующую бесплатную модель того же CLI.
         // Культ в другом CLI не переключаем — человек выбрал этого исполнителя,
         // и только модель меняется на_free из его каталога. Каталог заполняется
-        // при подключении CLI (adapter.setModels в agent-routes.js).
+        // при подключении CLI (adapter.setModels в agent-routes.js) и в нём уже
+        // только бесплатные модели (DOCS/decisions/145).
         const models = byName(name).getModels() || [];
-        const freeModels = models.filter((m) => isFreeModel(m));
         const currentModel = params.model;
         cooldowns.record(name, currentModel, 'limit'); // исчерпанная модель в кулдаун до конца суток
 
-        const currentIndex = freeModels.indexOf(currentModel);
+        const currentIndex = models.indexOf(currentModel);
         const startIndex = currentIndex >= 0 ? currentIndex + 1 : 0;
 
-        for (let i = startIndex; i < freeModels.length; i++) {
-            const nextModel = freeModels[i];
+        for (let i = startIndex; i < models.length; i++) {
+            const nextModel = models[i];
             if (triedModels.has(nextModel)) continue;
 
             failure = null;
