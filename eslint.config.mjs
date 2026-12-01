@@ -18,7 +18,9 @@ const SERVER = ['server.js', '**/*-server.js', 'SYSTEM/core/**/*.js', 'SYSTEM/cl
     'SYSTEM/file-size/**/*.js',
     // вспомогательные скрипты TOOLS — обычный Node; сценарии live-verify сюда не входят:
     // это тела функций для страницы пульта (верхнеуровневые await/return), а не модули
-    'TOOLS/next-numbers.js', 'TOOLS/checkpoint-facts.js'];
+    'TOOLS/next-numbers.js', 'TOOLS/checkpoint-facts.js',
+    // проверка правил живёт рядом с правилами: DOCS/agents/rules-index.test.js
+    'DOCS/agents/*.test.js'];
 
 // имена, которые вкладки публикуют друг для друга через window (см. таблицу
 // «Клиентский код» в DOCS/agents/клиент.md): для файла-потребителя они приходят
