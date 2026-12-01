@@ -11,8 +11,8 @@
 
 | Что | Значение |
 |---|---|
-| Версия | **v0.0.228** (последняя строка `vX.Y.Z` в `VERSION.md`, читает `SYSTEM/core/version.js`) |
-| Последний коммит | `fee3454`
+| Версия | **v0.0.229** (последняя строка `vX.Y.Z` в `VERSION.md`, читает `SYSTEM/core/version.js`) |
+| Последний коммит | `ed6b137`
 | `SYSTEM/index.html` | 271 строка |
 | `server.js` | 302 строки |
 | Разделов в `PROJECTS/` | 16 (`Feed`, `Kanban`, `Page 3`–`Page 9` — заготовки) |
