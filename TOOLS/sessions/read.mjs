@@ -15,6 +15,8 @@
 // Код выхода: 0 — сессия найдена; 1 — не найдена (печатаются последние сессии,
 // чтобы искать не пришлось); 2 — неверный вызов.
 import path from 'node:path';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -48,7 +50,26 @@ function clip(text, max) {
     return `${value.slice(0, max)}\n…(обрезано, всего ${value.length} символов)`;
 }
 
-const db = new DatabaseSync(process.env.SESSIONS_DB || path.join(ROOT, 'DATA', '.sessions.db'), { readOnly: true });
+// База одна и живёт в основной копии. Из worktree локального DATA/ нет, поэтому
+// берём первую строку `git worktree list` — ею git всегда называет основную копию.
+function dbFile() {
+    if (process.env.SESSIONS_DB) return process.env.SESSIONS_DB;
+    const local = path.join(ROOT, 'DATA', '.sessions.db');
+    if (fs.existsSync(local)) return local;
+    try {
+        const list = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: ROOT, encoding: 'utf8' });
+        const main = list.split('\n').find((line) => line.startsWith('worktree '));
+        if (main) {
+            const shared = path.join(main.slice('worktree '.length).trim(), 'DATA', '.sessions.db');
+            if (fs.existsSync(shared)) return shared;
+        }
+    } catch {
+        // вне git остаётся прежний путь: ошибка открытия назовёт его явно
+    }
+    return local;
+}
+
+const db = new DatabaseSync(dbFile(), { readOnly: true });
 
 const sessions = db.prepare('SELECT id, title, updated_at AS updatedAt FROM sessions ORDER BY updated_at DESC').all();
 
