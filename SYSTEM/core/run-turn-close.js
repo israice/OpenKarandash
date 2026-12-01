@@ -10,10 +10,10 @@
 //   deps     — turnJudgment, countToolSteps, listToolSteps, getSessionTitle,
 //              finishExchange, notifyTurnFinished, runs, map
 //   request  — вопрос хода (для суждения и result_meta)
-//   hints/skill/homework/profile — для suggestions в result_meta
+//   hints/skill/homework/memory/profile — для suggestions в result_meta
 // Возвращает promise письма (mail) или null; ошибки внутри не роняют ход.
 
-async function runClose({ ctx, meta, run, deps, request, hints, skill, homework, profile }) {
+async function runClose({ ctx, meta, run, deps, request, hints, skill, homework, memory, profile }) {
     const {
         turnJudgment, countToolSteps, listToolSteps, getSessionTitle,
         finishExchange, notifyTurnFinished, runs, map,
@@ -58,7 +58,7 @@ async function runClose({ ctx, meta, run, deps, request, hints, skill, homework,
     const notify = turnJudgment.shouldNotify(judgment, { errorText: ctx.errorText });
     if (judgment) meta.resultMeta = { ...(meta.resultMeta || {}), judgment: { ...judgment, notified: notify } };
 
-    if (hints?.length || skill || homework) {
+    if (hints?.length || skill || homework || memory) {
         meta.resultMeta = {
             ...meta.resultMeta,
             suggestions: {
@@ -73,6 +73,9 @@ async function runClose({ ctx, meta, run, deps, request, hints, skill, homework,
                         work: homework.work,
                         reused: Boolean(homework.reused),
                     }
+                    : null,
+                memory: memory
+                    ? { sessions: memory.sessions.length, titles: memory.sessions.map((s) => s.title) }
                     : null,
             },
         };

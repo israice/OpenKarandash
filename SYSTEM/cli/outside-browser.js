@@ -10,9 +10,10 @@
 // уходит к другому CLI (DOCS/decisions/097)
 // create({ agents, agentByName, agentNameByTarget, ask,
 //          turnJudgment, db, runs })
-function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs }) {
+function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs, listSessions }) {
     const skillHints = require('../core/skill-hints.js');
     const homeworkHint = require('../core/homework-hint.js');
+    const sessionMemory = require('../core/session-memory-hint.js');
     const { getSessionTitle, getSessionMeta, getLastTurnParams } = db;
     // имя разбора аргументов — как в соседних модулях слоя и как передаёт
     // SYSTEM/cli/index.js; короткое `judgment` сюда не доезжало (см. там же)
@@ -36,6 +37,10 @@ function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs })
     const pickHomework = (text, id) => (typeof homeworkHint.pickHomework === 'function'
         ? homeworkHint.pickHomework({ request: text, sessionId: id }).catch(() => null)
         : Promise.resolve(null));
+    // память о прошлых сессиях — тем же путём, что и в пульте (session-memory-hint.js):
+    // новая работа из Telegram ничем не отличается от новой работы из пульта
+    const pickMemory = (text, id) => Promise.resolve(
+        sessionMemory.pickMemory({ request: text, sessionId: id, listSessions })).catch(() => null);
 
     // Кто поведёт ход не из браузера. Подключение живёт в памяти процесса, а сторож
     // перезапускает сервер на каждой правке серверного файла. Страница пульта после
@@ -105,7 +110,9 @@ function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs })
         const like = likeSessionId && getSessionTitle.get(likeSessionId) ? likeSessionId : null;
         const name = await readyExecutor(like ? getSessionMeta.get(like)?.target : null);
         const last = like ? (getLastTurnParams.get(like) || {}) : {};
-        const [hints, skill, homework] = await Promise.all([pickHints(text), pickSkill(text, name), pickHomework(text, null)]);
+        const [hints, skill, homework, memory] = await Promise.all([
+            pickHints(text), pickSkill(text, name), pickHomework(text, null), pickMemory(text, null),
+        ]);
         const { failure, started } = await ask(
             name,
             {
@@ -116,6 +123,7 @@ function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs })
                 hints,
                 skill,
                 homework,
+                memory,
                 plan: true,
             },
             (event) => {

@@ -225,7 +225,7 @@ function create(deps, name) {
         return { args: plain, cleanup: noop };
     }
 
-async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homework, plan, profile, resume }, send) {
+async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homework, memory, plan, profile, resume }, send) {
     if (!activeTarget) return send({ type: 'error', error: `${name} is not connected` });
     const connectedTarget = activeTarget;
     const target = { ...connectedTarget, desktopSessionId: null };
@@ -237,7 +237,7 @@ async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homew
     // вопрос из базы вместо startExchange (DOCS/decisions/097 — вопрос человека
     // не дублируется).
     const { resumeId, handoff } = resume ? { resumeId: null, handoff: '' }
-        : await resumeAndHandoff(sessionId, target.id, hints, skill, homework, plan, prompt);
+        : await resumeAndHandoff(sessionId, target.id, hints, skill, homework, memory, plan, prompt);
     const text = handoff + prompt;
     // флаг одобрения прав — из справки этого же CLI (headlessApproveFlag):
     // ход неинтерактивный, и право «спросить человека» в нём означало бы
@@ -258,7 +258,7 @@ async function ask({ prompt, model, effort, sessionId, mode, hints, skill, homew
         // запроса (он уже собран в handoff выше), а ради своих оценок: они
         // ложатся в result_meta хода
         try {
-            return await runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, profile, resume }, send, async (ctx) => {
+            return await runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, memory, profile, resume }, send, async (ctx) => {
                 session = ctx.session;
                 // весь текст, который уходит в CLI, а не только вопрос человека
                 ctx.noteInput(text);

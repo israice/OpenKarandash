@@ -73,7 +73,7 @@ function targetIdForAgent(name) {
 // одной логикой: ход начинается здесь и идёт в коннектор по имени, а память о
 // поломке — рядом с ним. Разложить это по файлам можно было бы, но тогда каждая
 // часть брала бы половину соседней через require.
-function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, runs, desktopSessions }) {
+function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, runs, desktopSessions, listSessions }) {
     const deps = { runTurn, resumeAndHandoff: handoff.resumeAndHandoff, db: dbFns, desktopSessions };
     const agents = {};
 
@@ -187,6 +187,7 @@ function create({ db, dbFns, runTurn, handoff, turnJudgment, telegramLetters, ru
         turnJudgment,
         db: dbFns,
         runs,
+        listSessions,
     });
 
     // Подхват ходов, переживших сервер: CLI живёт вне процесса сервера, и

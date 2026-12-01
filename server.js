@@ -226,6 +226,7 @@ cli = cliIndex.create({
     telegramLetters,
     runs,
     desktopSessions,
+    listSessions,
 });
 
 // хранилище вкладки Flow (PROJECTS/Flow/flow.js) живёт на сервере, а не в
@@ -300,6 +301,7 @@ function buildFeatureRoutes() {
             cooldowns: cli.cooldowns,
             turnJudgment,
             runs,
+            listSessions,
         }),
         ...require('./SYSTEM/cli/scan-server.js').createRoutes({ agents: cli.agents }),
         ...require('./SYSTEM/core/sessions-routes.js').createRoutes({

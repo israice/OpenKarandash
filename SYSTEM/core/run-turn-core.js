@@ -21,7 +21,7 @@ function create(deps) {
     const { createCtx } = require('./run-turn-ctx.js');
     const { runClose } = require('./run-turn-close.js');
 
-    return async function runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, profile, resume }, send, drive) {
+    return async function runTurn({ target, prompt, sessionId, model, effort, mode, plan, hints, skill, homework, memory, profile, resume }, send, drive) {
         const run = { sessionId: sessionId || null, child: null, target, startedAt: Date.now() };
         let mail = null;
         let request = prompt;
@@ -105,7 +105,7 @@ function create(deps) {
             // запись в базу и письмо — под общей защитой, снятие хода — после
             // них и безусловно (DOCS/decisions/085)
             mail = await runClose({
-                ctx, meta, run, deps, request, hints, skill, homework, profile,
+                ctx, meta, run, deps, request, hints, skill, homework, memory, profile,
             });
             runs.finishTurn(run);
             // занятость держим, пока письмо не ушло (с потолком), иначе отложенный

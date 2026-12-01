@@ -6,6 +6,7 @@
 // пересказом последних ходов.
 const skillHints = require('./skill-hints.js');
 const homeworkHint = require('./homework-hint.js');
+const sessionMemory = require('./session-memory-hint.js');
 
 function create({ getCliSession, listMessages, clip, turnJudgment, planPreamble }) {
     const RESUME_MESSAGES = 12;
@@ -45,17 +46,17 @@ function create({ getCliSession, listMessages, clip, turnJudgment, planPreamble 
 
     //     hints — подобранные записки DOCS/decisions, skill — приём из памяти
     //     работника (skill-hints.js), homework — отчёт собранной домашней работы
-    //     (homework-hint.js). Все три едут тем же каналом, что и пересказ
-    //     истории: это не вопрос человека, а служебная преамбула, поэтому в тексте
-    //     строки сессии её быть не должно — зато она попадает в «Sent to model»
-    //     там, где коннектор его пишет
-    async function resumeAndHandoff(sessionId, targetId, hints, skill, homework, plan, prompt) {
+    //     (homework-hint.js), memory — память о прошлых сессиях (session-memory-hint.js).
+    //     Все четыре едут тем же каналом, что и пересказ истории: это не вопрос
+    //     человека, а служебная преамбула, поэтому в тексте строки сессии её быть
+    //     не должно — зато она попадает в «Sent to model» там, где коннектор его пишет
+    async function resumeAndHandoff(sessionId, targetId, hints, skill, homework, memory, plan, prompt) {
         const resumeId = sessionId ? getCliSession.get(sessionId, targetId)?.id : null;
         const history = sessionId && !resumeId ? await handoffPreamble(sessionId, prompt) : '';
         // ход начат из Telegram: агент первой строкой говорит, как понял
         // поручение, и пульт сразу пересылает её человеку (DOCS/decisions/063)
         const head = turnJudgment.hintPreamble(hints) + skillHints.skillPreamble(skill)
-            + homeworkHint.homeworkPreamble(homework);
+            + homeworkHint.homeworkPreamble(homework) + sessionMemory.memoryPreamble(memory);
         return { resumeId, handoff: head + history + (plan ? planPreamble() : '') };
     }
 

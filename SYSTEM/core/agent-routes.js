@@ -7,12 +7,14 @@
 const { readJson, sendJson } = require('./http.js');
 const skillHints = require('./skill-hints.js');
 const homeworkHint = require('./homework-hint.js');
+const sessionMemory = require('./session-memory-hint.js');
 
-// createRoutes({ agents, cooldowns, turnJudgment, runs })
+// createRoutes({ agents, cooldowns, turnJudgment, runs, listSessions })
 //
 // turnJudgment приходит отдельной зависимостью, чтобы необязательные метаданные
-// хода не смешивались с запуском CLI.
-function createRoutes({ agents, cooldowns, turnJudgment, runs }) {
+// хода не смешивались с запуском CLI. listSessions — база сессий: по заголовкам
+// прошлых сессий подбирается память о них (session-memory-hint.js).
+function createRoutes({ agents, cooldowns, turnJudgment, runs, listSessions }) {
     const { byName, ask } = agents;
     // подсказки — украшение хода, а не его условие
     const pickHints = (prompt) => (turnJudgment && turnJudgment.pickDecisionHints
@@ -111,7 +113,7 @@ function createRoutes({ agents, cooldowns, turnJudgment, runs }) {
                 // и из того же места (skill-hints.js, homework-hint.js, решение 088).
                 // Все суждения независимы и едут вместе: подсказка обязана попасть
                 // в запрос, а не догонять его
-                const [hints, skill, homework] = await Promise.all([
+                const [hints, skill, homework, memory] = await Promise.all([
                     pickHints(body.prompt),
                     skillHints.pickSkill({ request: body.prompt, agent: body.agent, profile: body.profile }).catch(() => null),
                     // отчёт разведки собирает код по якорям из сообщения и едет в
@@ -119,10 +121,14 @@ function createRoutes({ agents, cooldowns, turnJudgment, runs }) {
                     // sessionId нужен памяти сессии: у продолжающего хода своих
                     // якорей нет, и вместо нового отчёта едет карта собранного
                     homeworkHint.pickHomework({ request: body.prompt, sessionId: body.sessionId }).catch(() => null),
+                    // память о прошлых сессиях по этой теме: агент о ней не знает
+                    // и сам не спросит (грести DATA запрещено)
+                    Promise.resolve(sessionMemory.pickMemory({ request: body.prompt, sessionId: body.sessionId, listSessions })).catch(() => null),
                 ]);
                 body.hints = hints;
                 body.skill = skill;
                 body.homework = homework;
+                body.memory = memory;
                 const result = await ask(body.agent, body, emit);
                 if (result.fallbackModel) {
                     emit({ type: 'notice', notice: 'model-fallback', from: body.agent, fromModel: result.fallbackFrom, toModel: result.fallbackModel });
