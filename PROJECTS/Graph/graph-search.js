@@ -140,7 +140,11 @@ function collectWanted(wanted) {
     // читаем лишь у тех сессий, у которых сдвинулись дата, счётчик реплик
     // или заголовок — у остальных отпечаток совпал и текст не нужен, поэтому
     // в wanted кладём только отпечаток, а тело добирается ниже по session
-    for (const session of state.deps.listSessions.all()) {
+    //
+    // серверных зависимостей у консольной команды нет: state.deps приходит из
+    // graph-server.js, а сборка индекса без него идёт из search.js — там сессий
+    // не бывает, и искать по ним нечего (DOCS/decisions/145)
+    for (const session of state.deps ? state.deps.listSessions.all() : []) {
         const ref = `${SESSION_DIR}/${sessionNote(session)}`;
         const stamp = `${session.updatedAt || ''}|${session.messageCount || 0}|${session.title || ''}`;
         wanted.set(`session|${ref}`, { kind: 'session', ref, title: state.deps.sessionTitle(session), stamp, session });
@@ -209,12 +213,26 @@ function rebuildSearchIndex() {
 
         searchDb.exec('COMMIT');
         trimIndexWals();
+        return true;
     } catch (error) {
         // откат без открытой транзакции — сам по себе исключение («no transaction
         // is active»), и оно улетело бы выше catch
         try { searchDb.exec('ROLLBACK'); } catch { /* транзакции не было */ }
         console.error(`Failed to build the search index: ${error.message}`);
+        return false;
     }
+}
+
+// Индекс — производная от файлов проекта: собирается без сервера, иначе после
+// клона (или рестарта без поднятого сервера) искать по проекту нечем, а искать
+// надо до первого хода (DOCS/decisions/145).
+//
+// Папка vault нужна сборщику заметок: он читает её списком и без неё падает.
+// Карту (заметки на файлы и секции) здесь не строим — она живёт восемнадцать
+// секунд из-за истории git и остаётся делом сервера; поиску она не нужна.
+function ensureIndex() {
+    fs.mkdirSync(VAULT, { recursive: true });
+    return rebuildSearchIndex();
 }
 
 // WAL индекса копится, пока база открыта постоянным соединением, а автосброс у
@@ -303,7 +321,7 @@ async function searchProjectRanked(query, limit, kind) {
 }
 
 module.exports = {
-    rebuildSearchIndex, compactSearchIndex, searchProject, searchProjectRanked,
+    rebuildSearchIndex, compactSearchIndex, searchProject, searchProjectRanked, ensureIndex,
     // место элемента в коде по его именам: ответ на вопрос «где это править» без
     // rg. Соединение то же, что у поиска, — второй файл базы открывать нельзя
     findHooks: (names, limit) => hooks.findHooks(searchDb, names, limit),

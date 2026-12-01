@@ -13,7 +13,8 @@ import globals from 'globals';
 const SERVER = ['server.js', '**/*-server.js', 'SYSTEM/core/**/*.js', 'SYSTEM/cli/**/*.js', 'SYSTEM/checks.js', 'SYSTEM/secrets-scan.js',
     'SYSTEM/esm-links.js', 'SYSTEM/stop.js', 'SYSTEM/server-lock-check.js', 'SYSTEM/cli-args-check.js',
     'SYSTEM/orchestrator.js',
-    'PROJECTS/Graph/graph-*.js', 'PROJECTS/Graph/search.js', 'PROJECTS/Browser/chrome-bridge.js', 'PROJECTS/Browser/sync-user-profile.js',
+    'PROJECTS/Graph/graph-*.js', 'PROJECTS/Graph/search.js', 'PROJECTS/Graph/search.test.js',
+    'PROJECTS/Browser/chrome-bridge.js', 'PROJECTS/Browser/sync-user-profile.js',
     'SYSTEM/file-size/**/*.js',
     // вспомогательные скрипты TOOLS — обычный Node; сценарии live-verify сюда не входят:
     // это тела функций для страницы пульта (верхнеуровневые await/return), а не модули

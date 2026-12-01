@@ -14,7 +14,10 @@ const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 const searchRank = require('../../SYSTEM/core/search-rank.js');
 
-const INDEX_FILE = path.join(__dirname, '..', '..', 'DATA', '.index.db'); // всё, что сервер собрал сам, — в DATA
+// та же папка данных, что у сервера и карты: свой DATA_DIR здесь означал бы
+// поиск по чужой базе (PROJECTS/Graph/graph-vault-core.js)
+const DATA_DIR = process.env.DATA_DIR || 'DATA';
+const INDEX_FILE = path.join(__dirname, '..', '..', DATA_DIR, '.index.db'); // всё, что сервер собрал сам, — в DATA
 
 // то же экранирование, что и на сервере: сырой ввод в MATCH роняет запрос
 function ftsQuery(raw) {
@@ -37,12 +40,25 @@ if (!query) {
     process.exit(2);
 }
 
-if (!fs.existsSync(INDEX_FILE)) {
-    console.error('Index not built. Start the server: node server.js');
-    process.exit(1);
-}
-
+// Индекса нет — значит сервер не запущен: он создаёт файл при старте. А индекс
+// выводится из файлов проекта, а те лежат в git и переживают клон, — собрать
+// его можно и без сервера (DOCS/decisions/145).
+//
+// Соединение с базой открываем лениво и только когда понадобилось: у модуля
+// graph-search.js оно своё (на запись), и открывать его рядом с нашим (на
+// чтение) нельзя — два соединения к одному WAL-файлу дерутся за блокировку.
 function searchLocal() {
+    if (!fs.existsSync(INDEX_FILE)) {
+        console.error('Индекса нет — собираем его из файлов проекта (сервер не нужен).');
+        const graph = require('./graph-search.js');
+        if (!graph.ensureIndex()) {
+            console.error('Индекс не собрался.');
+            process.exit(1);
+        }
+        const found = graph.searchProject(query, 15, kind);
+        if (!found.ok) throw new Error(found.error);
+        return found.hits;
+    }
     const db = new DatabaseSync(INDEX_FILE, { readOnly: true });
     const match = ftsQuery(query);
     return db.prepare(`
