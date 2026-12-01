@@ -15,6 +15,7 @@ const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const checkpointFacts = require('../TOOLS/checkpoint-facts.js');
 
 const rootArg = process.argv.indexOf('--root');
 const ROOT = rootArg > 0 && process.argv[rootArg + 1] ? path.resolve(process.argv[rootArg + 1]) : path.join(__dirname, '..');
@@ -160,18 +161,22 @@ async function phaseTests() {
 
 // ---------- phase 3: состояние репо + безопасная правка документации ----------
 async function phaseRepo() {
-    const lastCommit = (git('log', '--oneline', '-1').split(' ')[0] || '');
-    const versionLast = (() => {
-        const vs = [...fs.readFileSync(path.join(ROOT, 'VERSION.md'), 'utf8').matchAll(/^v\d+\.\d+\.\d+/gm)];
-        return vs.length ? vs[vs.length - 1][0] : null;
-    })();
-    const changed = [];
-    const checkpoint = path.join(ROOT, 'CHECKPOINT.md');
-    let ck = fs.readFileSync(checkpoint, 'utf8');
-    if (lastCommit && !ck.includes(lastCommit)) { ck = ck.replace(/Последний коммит.*/, `Последний коммит | \`${lastCommit}\``); changed.push('COMMIT'); }
-    if (versionLast && !ck.includes(versionLast)) { ck = ck.replace(/Версия \| \*\*(?:[^*]+)\*\*/, `Версия | **${versionLast}**`); changed.push('VERSION'); }
-    if (changed.length) { fs.writeFileSync(checkpoint, ck); report.autoFixed.push(`CHECKPOINT.md: синхронизировано (${changed.join(', ')})`); report.done.push(`CHECKPOINT.md: синхронизировано (${changed.join(', ')})`); }
-    const repo = { branch: git('branch', '--show-current'), lastCommit, versionLast, envExists: fs.existsSync(path.join(ROOT, '.env')) };
+    // факты о состоянии проекта считает скрипт (TOOLS/checkpoint-facts.js):
+    // версия, коммит и числа строк протухают сами, а CHECKPOINT.md читают в
+    // начале каждой задачи. Одно место, где они считаются, — иначе числа в
+    // оркестраторе и в файле разойдутся
+    const { changed, missing, facts } = checkpointFacts.sync(ROOT);
+    if (changed.length) {
+        report.autoFixed.push(`CHECKPOINT.md: синхронизировано (${changed.join(', ')})`);
+        report.done.push(`CHECKPOINT.md: синхронизировано (${changed.join(', ')})`);
+    }
+    if (missing.length) report.done.push(`CHECKPOINT.md: нет строк ${missing.join(', ')} — их вид не обновлялся`);
+    const repo = {
+        branch: git('branch', '--show-current'),
+        lastCommit: facts.commit,
+        versionLast: facts.version || null,
+        envExists: fs.existsSync(path.join(ROOT, '.env')),
+    };
     report.repo = repo;
     return repo;
 }
