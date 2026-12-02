@@ -9,6 +9,30 @@ const { spawnSync } = require('node:child_process');
 const memoryHint = require('./session-memory-hint.js');
 const { create } = require('./handoff.js');
 const { createRoutes } = require('./agent-routes.js');
+const { create: createOutsideBrowser } = require('../cli/outside-browser.js');
+
+// ход не из браузера (Telegram): тот же модуль памяти, но другой вход
+function createOutside({ listSessions: sessions, sessionId }) {
+    const state = { sent: null };
+    const outside = createOutsideBrowser({
+        agentByName: () => ({ connected: () => true, resolveTarget: async () => 'pi-local', version: async () => {}, activate: () => {} }),
+        agentNameByTarget: () => 'pi',
+        ask: async (name, body) => { state.sent = body; return { failure: null, started: true }; },
+        turnJudgment: null,
+        db: {
+            getSessionTitle: { get: () => 'заголовок' },
+            getSessionMeta: { get: () => ({ target: 'pi-local' }) },
+            getLastTurnParams: { get: () => ({}) },
+        },
+        runs: { isStopping: () => false, restartError: null },
+        listSessions: sessions,
+    });
+    return {
+        ask: (...args) => outside.ask(...args).then(() => state.sent),
+        startNew: (...args) => outside.startNew(...args).then(() => state.sent),
+        get sent() { return state.sent; },
+    };
+}
 
 // Память о прошлых сессиях лежит в базе сессий, но агент о ней не узнаёт: искать
 // в DATA/ запрещено (DOCS/agents/карта-проекта.md). Значит сервер должен сам
@@ -152,6 +176,36 @@ test('сервер кладёт память в тело хода', async () => 
     assert.equal(sent.memory.sessions[0].id, 'old-1');
 });
 
+test('ход из Telegram получает память в первом ходе сессии', async () => {
+    const outside = createOutside({
+        listSessions: { all: () => [
+            { id: 'old-1', title: 'исправить пробелы в карте проекта', updatedAt: '2026-11-20T10:00:00.000Z', messageCount: 4 },
+            { id: 'live-1', title: 'исправить пробелы в карте проекта', updatedAt: '2026-12-01T10:00:00.000Z', messageCount: 0 },
+        ] },
+    });
+    await outside.ask({ sessionId: 'live-1', text: REQUEST });
+    assert.ok(outside.sent.memory, 'память в теле хода из Telegram нет');
+    assert.equal(outside.sent.memory.sessions[0].id, 'old-1');
+});
+
+test('новая работа из Telegram получает память в первом ходе', async () => {
+    const outside = createOutside({ listSessions });
+    await outside.startNew({ text: REQUEST, likeSessionId: null });
+    assert.ok(outside.sent.memory, 'память в теле новой работы из Telegram нет');
+    assert.equal(outside.sent.memory.sessions[0].id, 'old-1');
+});
+
+test('ход из Telegram в начатую сессию памяти не получает', async () => {
+    const outside = createOutside({
+        listSessions: { all: () => [
+            { id: 'old-1', title: 'исправить пробелы в карте проекта', updatedAt: '2026-11-20T10:00:00.000Z', messageCount: 4 },
+            { id: 'live-1', title: 'исправить пробелы в карте проекта', updatedAt: '2026-12-01T10:00:00.000Z', messageCount: 6 },
+        ] },
+    });
+    await outside.ask({ sessionId: 'live-1', text: REQUEST });
+    assert.equal(outside.sent.memory, null);
+});
+
 test('команда из подсказки читает живую базу из рабочей ветки', () => {
     const main = fs.mkdtempSync(path.join(os.tmpdir(), 'session-read-'));
     const worktree = `${main}-agent`;
@@ -188,6 +242,15 @@ test('команда из подсказки читает живую базу и
         assert.equal(run.status, 0, run.stderr);
         assert.match(run.stdout, /прошлая тема/);
         assert.match(run.stdout, /расскажи о прошлой теме/);
+
+        // пустая локальная база — побочный файл других инструментов, а не живая
+        // память: она не должна заслонять основную копию
+        fs.mkdirSync(path.join(worktree, 'DATA'));
+        new DatabaseSync(path.join(worktree, 'DATA', '.sessions.db')).close();
+        const withLocal = spawnSync(process.execPath, [path.join(worktree, 'TOOLS', 'sessions', 'read.mjs'), 'old-1'],
+            { cwd: worktree, encoding: 'utf8' });
+        assert.equal(withLocal.status, 0, withLocal.stderr);
+        assert.match(withLocal.stdout, /прошлая тема/);
     } finally {
         fs.rmSync(worktree, { recursive: true, force: true });
         fs.rmSync(main, { recursive: true, force: true });

@@ -10,7 +10,7 @@
 // уходит к другому CLI (DOCS/decisions/097)
 // create({ agents, agentByName, agentNameByTarget, ask,
 //          turnJudgment, db, runs })
-function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs, listSessions }) {
+function create({ agentByName, agentNameByTarget, ask: runAsk, turnJudgment, db, runs, listSessions }) {
     const skillHints = require('../core/skill-hints.js');
     const homeworkHint = require('../core/homework-hint.js');
     const sessionMemory = require('../core/session-memory-hint.js');
@@ -81,8 +81,13 @@ function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs, l
         // отказ до старта хода (не подключён, пустой запрос) в базу не попадёт и
         // обратно сам не уедет — такой возвращаем ошибкой. Всё, что случилось уже
         // внутри хода, дописано в сессию и уйдёт в Telegram обычным путём
-        const [hints, skill, homework] = await Promise.all([pickHints(text), pickSkill(text, name), pickHomework(text, sessionId)]);
-        const { failure, started } = await ask(
+        // память — тем же путём, что и в пульте. «Только первый ход» решает сам
+        // модуль (по числу реплик сессии), поэтому правило живёт в одном месте,
+        // а не в каждом вызывающем: ход в начатую сессию памяти не получит
+        const [hints, skill, homework, memory] = await Promise.all([
+            pickHints(text), pickSkill(text, name), pickHomework(text, sessionId), pickMemory(text, sessionId),
+        ]);
+        const { failure, started } = await runAsk(
             name,
             {
                 prompt: text,
@@ -93,6 +98,7 @@ function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs, l
                 hints,
                 skill,
                 homework,
+                memory,
                 plan: true,
             },
             (event) => { if (event.type === 'plan' && note) note(`📋 План: ${event.text}`); },
@@ -113,7 +119,7 @@ function create({ agentByName, agentNameByTarget, ask, turnJudgment, db, runs, l
         const [hints, skill, homework, memory] = await Promise.all([
             pickHints(text), pickSkill(text, name), pickHomework(text, null), pickMemory(text, null),
         ]);
-        const { failure, started } = await ask(
+        const { failure, started } = await runAsk(
             name,
             {
                 prompt: text,
