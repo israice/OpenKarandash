@@ -55,7 +55,6 @@ function clip(text, max) {
 function dbFile() {
     if (process.env.SESSIONS_DB) return process.env.SESSIONS_DB;
     const local = path.join(ROOT, 'DATA', '.sessions.db');
-    if (fs.existsSync(local)) return local;
     try {
         const list = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: ROOT, encoding: 'utf8' });
         const main = list.split('\n').find((line) => line.startsWith('worktree '));
