@@ -143,7 +143,7 @@ function collectWanted(wanted) {
     //
     // серверных зависимостей у консольной команды нет: state.deps приходит из
     // graph-server.js, а сборка индекса без него идёт из search.js — там сессий
-    // не бывает, и искать по ним нечего (DOCS/decisions/145)
+    // не бывает, и искать по ним нечего (DOCS/decisions/146)
     for (const session of state.deps ? state.deps.listSessions.all() : []) {
         const ref = `${SESSION_DIR}/${sessionNote(session)}`;
         const stamp = `${session.updatedAt || ''}|${session.messageCount || 0}|${session.title || ''}`;
@@ -225,7 +225,7 @@ function rebuildSearchIndex() {
 
 // Индекс — производная от файлов проекта: собирается без сервера, иначе после
 // клона (или рестарта без поднятого сервера) искать по проекту нечем, а искать
-// надо до первого хода (DOCS/decisions/145).
+// надо до первого хода (DOCS/decisions/146).
 //
 // Папка vault нужна сборщику заметок: он читает её списком и без неё падает.
 // Карту (заметки на файлы и секции) здесь не строим — она живёт восемнадцать
