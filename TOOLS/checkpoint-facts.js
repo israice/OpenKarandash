@@ -22,6 +22,7 @@ function lineCount(file) {
     } catch {
         return 0;
     }
+    if (!text) return 0;
     const lines = text.split(/\r?\n/).length;
     return text.endsWith('\n') ? lines - 1 : lines;
 }

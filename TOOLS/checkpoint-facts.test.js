@@ -47,6 +47,15 @@ test('факты считаются по файлам проекта', (t) => {
     assert.equal(f.modules, 1); // тесты модулями не считаются
 });
 
+test('пустые файлы имеют ноль строк', (t) => {
+    const root = fixture(t);
+    fs.writeFileSync(path.join(root, 'SYSTEM', 'index.html'), '');
+    fs.writeFileSync(path.join(root, 'server.js'), '');
+    const f = facts(root);
+    assert.equal(f.indexHtml, 0);
+    assert.equal(f.serverJs, 0);
+});
+
 test('факты переписывают значения и сохраняют прозу', (t) => {
     const root = fixture(t);
     const { changed } = sync(root);

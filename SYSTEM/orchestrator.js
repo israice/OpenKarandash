@@ -141,12 +141,10 @@ async function phaseChecks() {
 async function phaseTests() {
     const start = process.hrtime.bigint();
     try {
-        const out = execFileSync(process.execPath, ['--test',
-            'SYSTEM/core/desktop-manager.test.js', 'SYSTEM/core/desktop-sessions.test.js',
-            'SYSTEM/core/github-updater.test.js', 'SYSTEM/core/runs.test.js',
-            'SYSTEM/core/run-turn.test.js', 'SYSTEM/cli/spawn.test.js',
-            'TOOLS/record-version.test.js', 'SYSTEM/file-size/measure.test.js',
-            'SYSTEM/file-size/compare.test.js', 'SYSTEM/file-size/check.test.js'],
+        // список один — в npm test: второй перечень здесь неизбежно отставал
+        const scripts = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts;
+        const tests = scripts.test.split(/\s+/).filter((arg) => arg.endsWith('.test.js'));
+        const out = execFileSync(process.execPath, ['--test', ...tests],
             { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
         const text = (Buffer.isBuffer(out) ? out.toString('utf8') : String(out));
         const pass = text.match(/pass (\d+)/); const fail = text.match(/fail (\d+)/);
